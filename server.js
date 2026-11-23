@@ -9820,6 +9820,9 @@ function buildAgentActivity(events, { includeSync = false, wholeBoard = true } =
       actor: meta.actor || null,
       source: meta.source || null,
       account: e.user?.displayName || e.user?.username || null,
+      // The login code behind the change, for matching against an agent code
+      // (account above is the display name, which is not one).
+      accountCode: String(e.user?.username || '').trim().toUpperCase() || null,
       sync: SYNC_DRIVEN_EVENTS.has(e.eventType)
     };
 
@@ -9840,6 +9843,10 @@ function buildAgentActivity(events, { includeSync = false, wholeBoard = true } =
           externalId: e.ticket.externalId || null,
           subject: e.ticket.subject || '',
           status: e.ticket.status || '',
+          // Both owners on every row, so the page's agent filter can narrow
+          // the other team's section to the tickets that agent shares with it.
+          assignedAgent: String(e.ticket.assignedAgent || '').trim().toUpperCase() || null,
+          csAgent: String(e.ticket.csAgent || '').trim().toUpperCase() || null,
           eventCount: 0,
           lastAt: e.createdAt,
           changes: []

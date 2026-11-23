@@ -5189,7 +5189,39 @@ th {
 .reopen-btn.primary { background: #f59e0b; border-color: #f59e0b; color: #1a1d38; }
 .reopen-btn.primary:hover:not(:disabled) { background: #fbbf24; }
 .reopen-btn:disabled { opacity: .5; cursor: default; }
-.reopen-more { pointer-events: auto; justify-self: end; background: var(--ink-soft, #1a1d38); color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; }
+.reopen-more { pointer-events: auto; justify-self: end; background: var(--ink-soft, #1a1d38); color: #fff; border: 0; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.reopen-more:hover { background: #2a2e52; }
+/* The X only hides the pop-up (it waits in My Alerts); the thin bar along the
+   bottom shows the 10 seconds before it does that on its own. */
+.reopen-card { position: relative; overflow: hidden; transition: opacity .3s ease, transform .3s ease; }
+.reopen-card.leaving { opacity: 0; transform: translateX(24px); }
+.reopen-head-actions { display: inline-flex; align-items: center; gap: 10px; }
+.reopen-close { background: rgba(255,255,255,.08); border: 0; color: rgba(255,255,255,.8); width: 22px; height: 22px; border-radius: 999px; font-size: 16px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.reopen-close:hover { background: rgba(255,255,255,.2); color: #fff; }
+.reopen-timer { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #f59e0b; opacity: .7; transform-origin: left; animation: reopen-countdown var(--reopen-ttl, 10s) linear forwards; }
+.reopen-card.paused .reopen-timer { animation-play-state: paused; }
+@keyframes reopen-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .reopen-timer { animation: none; display: none; } .reopen-card { transition: none; } }
+/* My Alerts: the re-open section sits above the other alerts. */
+.alerts-section-title { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--slate-500); margin: 6px 2px 8px; display: flex; align-items: center; gap: 8px; }
+.alerts-count { background: #fef3c7; color: #92400e; border-radius: 999px; padding: 1px 8px; font-size: 11px; letter-spacing: 0; text-transform: none; }
+.alerts-count.muted { background: var(--slate-100); color: var(--slate-500); }
+.alerts-section-empty { font-size: 13px; color: var(--slate-400); padding: 4px 2px 10px; }
+.mention-card.reopen-alert { border-left: 3px solid #f59e0b; }
+.reopen-alert-actions { flex-wrap: wrap; gap: 6px; }
+.reopen-alert-actions .reopen-btn { color: var(--slate-700, #334155); border-color: var(--slate-300, #cbd5e1); }
+.reopen-alert-actions .reopen-btn:hover:not(:disabled) { background: var(--slate-100); }
+.reopen-alert-actions .reopen-btn.primary { color: #1a1d38; background: #f59e0b; border-color: #f59e0b; }
+.reopen-history { margin: 0 0 12px; border: 1px solid var(--slate-200, #e2e8f0); border-radius: 12px; padding: 8px 12px; }
+.reopen-history summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--slate-600, #475569); display: flex; align-items: center; gap: 8px; }
+.reopen-history-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px dashed var(--slate-200, #e2e8f0); font-size: 13px; }
+.reopen-history-row:first-of-type { margin-top: 8px; }
+.reopen-history-title { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.reopen-history-meta { color: var(--slate-400); font-size: 12px; }
+.reopen-history-pill { border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.reopen-history-pill.reopened { background: #fef3c7; color: #92400e; }
+.reopen-history-pill.kept { background: #dcfce7; color: #166534; }
+.reopen-history-pill.new { background: #e0e7ff; color: #3730a3; }
 
 .palette-overlay {
   position: fixed; inset: 0; z-index: 4200; display: none;
@@ -22007,9 +22039,9 @@ function getAlertFeed(user=currentUser()){
   const sendBackFeed=getSendBackAlerts(user).map(({ticketId,entry,key})=>({type:'sendback',ticketId,ticket:allTickets.find(t=>t.id===ticketId)||null,key,entry,ts:Number(entry.at||0),isUnread:!isJiraAlertRead(key)}));
   return [...mentionFeed,...jiraFeed,...sendBackFeed].sort((a,b)=>(b.ts||0)-(a.ts||0));
 }
-function updateMentionsBadge(){const u=getAlertFeed(currentUser()).filter(x=>x.isUnread).length;const badge=document.getElementById('mentions-badge');const btn=document.getElementById('mentions-btn');if(u>0){badge.textContent=u>99?'99+':u;badge.style.display='flex';btn.classList.add('has-mentions');}else{badge.style.display='none';btn.classList.remove('has-mentions');}}
+function updateMentionsBadge(){const u=getAlertFeed(currentUser()).filter(x=>x.isUnread).length+dismissedPendingReopenCount();const badge=document.getElementById('mentions-badge');const btn=document.getElementById('mentions-btn');if(u>0){badge.textContent=u>99?'99+':u;badge.style.display='flex';btn.classList.add('has-mentions');}else{badge.style.display='none';btn.classList.remove('has-mentions');}}
 function markAlertFeedReadForTicket(ticketId,user=currentUser()){getMentions(user).filter(m=>m.ticketId===String(ticketId)).forEach(m=>readMentions.add(m.key));getJiraAlerts(user).filter(a=>a.ticketId===String(ticketId)).forEach(a=>readJiraAlerts.add(a.key));getSendBackAlerts(user).filter(a=>a.ticketId===String(ticketId)).forEach(a=>readJiraAlerts.add(a.key));saveReads();}
-function renderMentions(){const me=currentUser();const feed=getAlertFeed(me);const unread=feed.filter(x=>x.isUnread).length;document.getElementById('mentions-title').textContent=' My Alerts · '+me;document.getElementById('mentions-info').textContent=feed.length+' alert'+(feed.length!==1?'s':'')+' · '+(unread>0?unread+' unread':'all read');const list=document.getElementById('mentions-list');if(!feed.length){list.innerHTML='<div class="mentions-empty" style="text-align:center;padding:40px 20px;color:var(--slate-400);"><div style="font-size:36px;margin-bottom:10px;"></div><div>No alerts yet</div></div>';return;}list.innerHTML='';feed.forEach(item=>{const ticket=item.ticket||allTickets.find(t=>t.id===item.ticketId)||null;const isUnread=item.isUnread;const card=document.createElement('div');card.className='mention-card'+(isUnread?' unread':'');const ttl=ticket?.email?.subject||'(deleted)';const ce=ticket?ticketClientEmail[ticket.id]:null;const hs=ce?hsCache[ce]:null;const coInfo=hs?.companyName?' · '+hs.companyName+(hs.inferredVia?' ~':''):'';const col=normalizeTicketStage(ticketState[item.ticketId]||'new');const colLabel={new:' New',inp:' In Progress',wus:' Waiting On Us',dft:' Due for test',wct:' Waiting On Contact',res:' Resolved'}[col]||' New';if(item.type==='mention'){const {comment,key}=item;const tagHtml=(comment.tags||[]).filter(t=>t!==CLIENT_TAG).map(t=>`<span class="mention-tag" style="background:${agentColor(t)}">@${t}</span>`).join('');const bg=ALL_AGENTS.includes(comment.author)?agentColor(comment.author):'var(--slate-500)';card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(comment.ts)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:${bg}">${esc(comment.author)}</span><strong>${esc(comment.author)}</strong> tagged you</div>${tagHtml?`<div class="mention-tags">${tagHtml}</div>`:''}<div class="mention-comment">${esc(comment.text)}</div><div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-key="${esc(key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">View thread </button>`:''}</div>`;card.querySelector('.btn-mention-mark')?.addEventListener('click',()=>{readMentions.add(key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readMentions.add(key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openComModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readMentions.add(key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}else if(item.type==='sendback'){const {entry,key}=item;const by=String(entry.by||'CS');card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(entry.at)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:${ALL_AGENTS.includes(by)?agentColor(by):'var(--rose-600)'}">${esc(by)}</span><strong>${esc(by)}</strong> sent this ticket back from Resolved</div>${entry.note?`<div class="mention-comment">${esc(entry.note)}</div>`:''}<div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-sendback-key="${esc(key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;card.querySelector('[data-sendback-key]')?.addEventListener('click',ev=>{ev.stopPropagation();readJiraAlerts.add(key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readJiraAlerts.add(key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openEmailModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readJiraAlerts.add(key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}else{const alert=item.alert;card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(alert.ts)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:var(--sky-500);">J</span><strong>${esc(alert.title||'Jira update')}</strong></div><div class="mention-comment">${esc(alert.message||'')}</div><div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-jira-key="${esc(alert.key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;card.querySelector('[data-jira-key]')?.addEventListener('click',()=>{readJiraAlerts.add(alert.key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readJiraAlerts.add(alert.key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openEmailModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readJiraAlerts.add(alert.key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}list.appendChild(card);});}
+function renderMentions(){const me=currentUser();const feed=getAlertFeed(me);const unread=feed.filter(x=>x.isUnread).length;document.getElementById('mentions-title').textContent=' My Alerts · '+me;document.getElementById('mentions-info').textContent=feed.length+' alert'+(feed.length!==1?'s':'')+' · '+(unread>0?unread+' unread':'all read');const list=document.getElementById('mentions-list');const reopenHtml=renderReopenAlertsSection();const waitingReopen=pendingReopenRequests().length;if(waitingReopen)document.getElementById('mentions-info').textContent+=' · '+waitingReopen+' re-open request'+(waitingReopen!==1?'s':'')+' waiting';if(!feed.length){list.innerHTML=reopenHtml+'<div class="mentions-empty" style="text-align:center;padding:'+(reopenHtml?'16px':'40px')+' 20px;color:var(--slate-400);"><div>No alerts yet</div></div>';wireReopenAlertsSection(list);return;}list.innerHTML=reopenHtml;wireReopenAlertsSection(list);feed.forEach(item=>{const ticket=item.ticket||allTickets.find(t=>t.id===item.ticketId)||null;const isUnread=item.isUnread;const card=document.createElement('div');card.className='mention-card'+(isUnread?' unread':'');const ttl=ticket?.email?.subject||'(deleted)';const ce=ticket?ticketClientEmail[ticket.id]:null;const hs=ce?hsCache[ce]:null;const coInfo=hs?.companyName?' · '+hs.companyName+(hs.inferredVia?' ~':''):'';const col=normalizeTicketStage(ticketState[item.ticketId]||'new');const colLabel={new:' New',inp:' In Progress',wus:' Waiting On Us',dft:' Due for test',wct:' Waiting On Contact',res:' Resolved'}[col]||' New';if(item.type==='mention'){const {comment,key}=item;const tagHtml=(comment.tags||[]).filter(t=>t!==CLIENT_TAG).map(t=>`<span class="mention-tag" style="background:${agentColor(t)}">@${t}</span>`).join('');const bg=ALL_AGENTS.includes(comment.author)?agentColor(comment.author):'var(--slate-500)';card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(comment.ts)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:${bg}">${esc(comment.author)}</span><strong>${esc(comment.author)}</strong> tagged you</div>${tagHtml?`<div class="mention-tags">${tagHtml}</div>`:''}<div class="mention-comment">${esc(comment.text)}</div><div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-key="${esc(key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">View thread </button>`:''}</div>`;card.querySelector('.btn-mention-mark')?.addEventListener('click',()=>{readMentions.add(key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readMentions.add(key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openComModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readMentions.add(key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}else if(item.type==='sendback'){const {entry,key}=item;const by=String(entry.by||'CS');card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(entry.at)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:${ALL_AGENTS.includes(by)?agentColor(by):'var(--rose-600)'}">${esc(by)}</span><strong>${esc(by)}</strong> sent this ticket back from Resolved</div>${entry.note?`<div class="mention-comment">${esc(entry.note)}</div>`:''}<div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-sendback-key="${esc(key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;card.querySelector('[data-sendback-key]')?.addEventListener('click',ev=>{ev.stopPropagation();readJiraAlerts.add(key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readJiraAlerts.add(key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openEmailModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readJiraAlerts.add(key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}else{const alert=item.alert;card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(alert.ts)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:var(--sky-500);">J</span><strong>${esc(alert.title||'Jira update')}</strong></div><div class="mention-comment">${esc(alert.message||'')}</div><div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-jira-key="${esc(alert.key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;card.querySelector('[data-jira-key]')?.addEventListener('click',()=>{readJiraAlerts.add(alert.key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readJiraAlerts.add(alert.key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openEmailModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readJiraAlerts.add(alert.key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}list.appendChild(card);});}
 document.getElementById('mentions-btn').addEventListener('click',()=>{requestNotificationPermission();renderMentions();document.getElementById('mentions-modal').classList.add('open');setTimeout(()=>{getMentions(currentUser()).forEach(m=>{readMentions.add(m.key);});readAllJiraAlertsForUser(currentUser());saveReads();updateMentionsBadge();},2000);});
 document.getElementById('mark-all-read').addEventListener('click',()=>{getMentions(currentUser()).forEach(m=>{readMentions.add(m.key);});readAllJiraAlertsForUser(currentUser());saveReads();renderMentions();updateMentionsBadge();});
 document.getElementById('account-btn').addEventListener('click',e=>{e.stopPropagation();document.getElementById('account-panel').classList.toggle('open');});
@@ -22216,48 +22248,170 @@ async function decideReopenRequest(key,decision){
   ticketReopenRequests[key]={ticketId:req.ticketId,status:outcome,at:req.at,from:req.from,decidedBy:currentUser(),decidedAt:Date.now()};
   renderReopenRequests();
   renderActiveView();
+  updateMentionsBadge();
+  if(document.getElementById('mentions-modal')?.classList.contains('open'))renderMentions();
   await saveState('reopen_request_'+outcome);
   const label=ticket?ticketDisplayNumber(ticket.id):'The ticket';
   showToast(outcome==='reopen'?`${label} re-opened with the client's reply`:outcome==='keep'?`${label} kept resolved - reply added to it`:'Reply opened as a new ticket');
+}
+/* Dismissing the pop-up is not a decision. The X (or the 10-second fade)
+   only moves the request out of the corner and into My Alerts, where it
+   waits with the same three buttons until someone re-opens it, keeps it
+   closed or opens it as a new ticket. Decided requests then show under
+   "Alerts history" there.
+
+   Dismissal is per person and per browser: it is about whether this agent
+   has seen the pop-up, not about the ticket, so it is not board state. */
+const REOPEN_TOAST_MS=10000;
+const REOPEN_DISMISSED_KEY='kanban_reopen_toast_dismissed';
+let reopenDismissed=(()=>{try{const raw=JSON.parse(localStorage.getItem(REOPEN_DISMISSED_KEY)||'[]');return new Set(Array.isArray(raw)?raw.map(String):[]);}catch(_){return new Set();}})();
+const reopenToastTimers=new Map();
+function saveReopenDismissed(){
+  // Only keys still pending are worth remembering; decided ones never pop up again anyway.
+  const pending=new Set(Object.entries(ticketReopenRequests).filter(([,r])=>r&&r.status==='pending').map(([k])=>k));
+  if(Object.keys(ticketReopenRequests).length)reopenDismissed=new Set([...reopenDismissed].filter(k=>pending.has(k)));
+  try{localStorage.setItem(REOPEN_DISMISSED_KEY,JSON.stringify([...reopenDismissed]));}catch(_){}
+}
+function dismissReopenToast(key){
+  if(reopenToastTimers.has(key)){clearTimeout(reopenToastTimers.get(key));reopenToastTimers.delete(key);}
+  if(reopenDismissed.has(key))return;
+  reopenDismissed.add(key);
+  saveReopenDismissed();
+  const card=document.querySelector(`.reopen-card[data-reopen-key="${CSS.escape(key)}"]`);
+  const finish=()=>{renderReopenRequests();updateMentionsBadge();if(document.getElementById('mentions-modal')?.classList.contains('open'))renderMentions();};
+  if(card){card.classList.add('leaving');setTimeout(finish,320);}else finish();
+}
+function armReopenToastTimer(key,card){
+  if(reopenToastTimers.has(key))return;
+  reopenToastTimers.set(key,setTimeout(()=>dismissReopenToast(key),REOPEN_TOAST_MS));
+  card?.style.setProperty('--reopen-ttl',REOPEN_TOAST_MS+'ms');
+}
+// Re-open requests decided within the last 30 days (the server keeps decided
+// entries that long), newest decision first, for the Alerts history.
+function decidedReopenRequests(){
+  return Object.entries(ticketReopenRequests)
+    .filter(([,r])=>r&&r.status&&r.status!=='pending')
+    .map(([key,r])=>({key,...r,ticket:allTickets.find(t=>String(t.id)===String(r.ticketId))||null}))
+    .filter(r=>!r.ticket||ticketVisibleToCurrentUser(r.ticket))
+    .sort((a,b)=>Number(b.decidedAt||b.at||0)-Number(a.decidedAt||a.at||0));
+}
+// Waiting re-open requests whose pop-up this person has closed: they count on
+// the bell until decided. try/catch because the bell can render before this
+// part of the script has run.
+function dismissedPendingReopenCount(){
+  try{return pendingReopenRequests().filter(r=>reopenDismissed.has(r.key)).length;}catch(_){return 0;}
+}
+function reopenRequestSubject(r){return r.ticket?.email?.subject||r.email?.subject||'(No subject)';}
+function reopenRequestWhen(ms){return ms?new Date(ms).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';}
+function openReopenRequestTicket(key){
+  const req=ticketReopenRequests[key];
+  const t=req&&allTickets.find(x=>String(x.id)===String(req.ticketId));
+  if(t)openEmailModal(t);
 }
 let reopenRequestsSignature='';
 function renderReopenRequests(){
   const host=document.getElementById('reopen-requests');
   if(!host)return;
-  const list=pendingReopenRequests();
-  const sig=list.map(r=>r.key).join('|');
+  const pending=pendingReopenRequests();
+  const list=pending.filter(r=>!reopenDismissed.has(r.key));
+  const sig=list.map(r=>r.key).join('|')+'#'+pending.length;
   if(sig===reopenRequestsSignature)return;
   reopenRequestsSignature=sig;
+  // A request decided elsewhere drops out of the list; its timer goes with it.
+  const live=new Set(list.map(r=>r.key));
+  for(const [k,timer] of reopenToastTimers){if(!live.has(k)){clearTimeout(timer);reopenToastTimers.delete(k);}}
+  updateMentionsBadge();
   if(!list.length){host.innerHTML='';return;}
   const shown=list.slice(0,3);
   host.innerHTML=shown.map(r=>{
     const t=r.ticket;
     const num=t?ticketDisplayNumber(t.id):'';
-    const subject=t?.email?.subject||r.email.subject||'(No subject)';
     const preview=String(r.email.bodyPreview||r.email.summary||'').trim();
-    const when=new Date(r.at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
     return `<div class="reopen-card" data-reopen-key="${esc(r.key)}">
-      <div class="reopen-head"><span class="reopen-kicker">Ticket could be re-opened</span>${t?'<button class="reopen-x" type="button" data-reopen-view title="Open the resolved ticket">View</button>':''}</div>
-      <div class="reopen-title">${esc(num)} ${esc(subject)}</div>
-      <div class="reopen-meta">Resolved ticket · reply from ${esc(r.from||'the client')} · ${esc(when)}</div>
+      <div class="reopen-head"><span class="reopen-kicker">Ticket could be re-opened</span>
+        <span class="reopen-head-actions">${t?'<button class="reopen-x" type="button" data-reopen-view title="Open the resolved ticket">View</button>':''}<button class="reopen-close" type="button" data-reopen-dismiss title="Hide for now - it waits in My Alerts until someone decides" aria-label="Hide for now">&times;</button></span></div>
+      <div class="reopen-title">${esc(num)} ${esc(reopenRequestSubject(r))}</div>
+      <div class="reopen-meta">Resolved ticket · reply from ${esc(r.from||'the client')} · ${esc(reopenRequestWhen(r.at))}</div>
       ${preview?`<div class="reopen-preview">"${esc(preview.slice(0,160))}${preview.length>160?'…':''}"</div>`:''}
       <div class="reopen-actions">
         <button type="button" class="reopen-btn primary" data-reopen-decide="reopen">Re-open</button>
         <button type="button" class="reopen-btn" data-reopen-decide="keep" title="Add the reply to the ticket and leave it resolved">Keep closed</button>
         <button type="button" class="reopen-btn" data-reopen-decide="new" title="Open this reply as a separate ticket">New ticket</button>
       </div>
+      <div class="reopen-timer" aria-hidden="true"></div>
     </div>`;
-  }).join('')+(list.length>shown.length?`<div class="reopen-more">+${list.length-shown.length} more waiting</div>`:'');
+  }).join('')+(list.length>shown.length?`<button type="button" class="reopen-more" data-reopen-open-alerts>+${list.length-shown.length} more waiting</button>`:'');
   host.querySelectorAll('.reopen-card').forEach(card=>{
     const key=card.dataset.reopenKey;
     card.querySelectorAll('[data-reopen-decide]').forEach(btn=>btn.addEventListener('click',()=>{
       card.querySelectorAll('button').forEach(b=>{b.disabled=true;});
+      if(reopenToastTimers.has(key)){clearTimeout(reopenToastTimers.get(key));reopenToastTimers.delete(key);}
       decideReopenRequest(key,btn.dataset.reopenDecide).catch(()=>{});
     }));
-    card.querySelector('[data-reopen-view]')?.addEventListener('click',()=>{
-      const req=ticketReopenRequests[key];
-      const t=req&&allTickets.find(x=>String(x.id)===String(req.ticketId));
-      if(t)openEmailModal(t);
+    card.querySelector('[data-reopen-view]')?.addEventListener('click',()=>openReopenRequestTicket(key));
+    card.querySelector('[data-reopen-dismiss]')?.addEventListener('click',()=>dismissReopenToast(key));
+    // Hovering holds the card so nobody loses it mid-read; leaving restarts the 10 seconds.
+    card.addEventListener('mouseenter',()=>{if(reopenToastTimers.has(key)){clearTimeout(reopenToastTimers.get(key));reopenToastTimers.delete(key);}card.classList.add('paused');});
+    card.addEventListener('mouseleave',()=>{card.classList.remove('paused');const bar=card.querySelector('.reopen-timer');if(bar){bar.style.animation='none';void bar.offsetWidth;bar.style.animation='';}armReopenToastTimer(key,card);});
+    armReopenToastTimer(key,card);
+  });
+  host.querySelector('[data-reopen-open-alerts]')?.addEventListener('click',()=>{
+    list.slice(shown.length).forEach(r=>{reopenDismissed.add(r.key);});
+    saveReopenDismissed();
+    reopenRequestsSignature='';
+    renderReopenRequests();
+    document.getElementById('mentions-btn')?.click();
+  });
+}
+/* The re-open section of My Alerts: everything still waiting (whether its
+   pop-up was closed, faded or never shown on this screen) with the same three
+   buttons, then the history of the ones already decided. */
+function renderReopenAlertsSection(){
+  const pending=pendingReopenRequests();
+  const decided=decidedReopenRequests();
+  if(!pending.length&&!decided.length)return '';
+  const outcomeLabel={reopen:'Re-opened',keep:'Kept closed',new:'Opened as new ticket'};
+  const pendingHtml=pending.map(r=>{
+    const num=r.ticket?ticketDisplayNumber(r.ticket.id):'';
+    const preview=String(r.email?.bodyPreview||r.email?.summary||'').trim();
+    return `<div class="mention-card unread reopen-alert" data-reopen-alert="${esc(r.key)}">
+      <div class="mention-card-top"><div><div class="mention-ticket">${esc(num)} ${esc(reopenRequestSubject(r))}</div><div style="font-size:12px;color:var(--slate-400);">Resolved · reply from ${esc(r.from||'the client')}</div></div><span class="mention-time">${esc(reopenRequestWhen(r.at))}</span></div>
+      ${preview?`<div class="mention-comment">"${esc(preview.slice(0,220))}${preview.length>220?'…':''}"</div>`:''}
+      <div class="mention-footer reopen-alert-actions">
+        <button type="button" class="reopen-btn primary" data-reopen-decide="reopen">Re-open</button>
+        <button type="button" class="reopen-btn" data-reopen-decide="keep" title="Add the reply to the ticket and leave it resolved">Keep closed</button>
+        <button type="button" class="reopen-btn" data-reopen-decide="new" title="Open this reply as a separate ticket">New ticket</button>
+        ${r.ticket?'<button type="button" class="btn-mention-view" data-reopen-view>View ticket</button>':''}
+      </div>
+    </div>`;
+  }).join('');
+  const historyHtml=decided.slice(0,40).map(r=>{
+    const num=r.ticket?ticketDisplayNumber(r.ticket.id):'';
+    const tone=r.status==='reopen'?'reopened':r.status==='keep'?'kept':'new';
+    return `<div class="reopen-history-row" data-reopen-alert="${esc(r.key)}">
+      <span class="reopen-history-pill ${tone}">${esc(outcomeLabel[r.status]||r.status)}</span>
+      <span class="reopen-history-title">${esc(num)} ${esc(reopenRequestSubject(r))}</span>
+      <span class="reopen-history-meta">${r.decidedBy?'by '+esc(r.decidedBy)+' · ':''}${esc(reopenRequestWhen(r.decidedAt||r.at))}</span>
+      ${r.ticket?'<button type="button" class="btn-mention-view" data-reopen-view>Open</button>':''}
+    </div>`;
+  }).join('');
+  return `<div class="alerts-section-title">Re-open requests${pending.length?` <span class="alerts-count">${pending.length} waiting</span>`:''}</div>
+    ${pending.length?pendingHtml:'<div class="alerts-section-empty">Nothing waiting for a decision.</div>'}
+    ${decided.length?`<details class="reopen-history"><summary>Alerts history <span class="alerts-count muted">${decided.length}</span></summary>${historyHtml}</details>`:''}
+    <div class="alerts-section-title">Other alerts</div>`;
+}
+function wireReopenAlertsSection(list){
+  list.querySelectorAll('[data-reopen-alert]').forEach(card=>{
+    const key=card.dataset.reopenAlert;
+    card.querySelectorAll('[data-reopen-decide]').forEach(btn=>btn.addEventListener('click',ev=>{
+      ev.stopPropagation();
+      card.querySelectorAll('button').forEach(b=>{b.disabled=true;});
+      decideReopenRequest(key,btn.dataset.reopenDecide).catch(()=>{});
+    }));
+    card.querySelector('[data-reopen-view]')?.addEventListener('click',ev=>{
+      ev.stopPropagation();
+      document.getElementById('mentions-modal').classList.remove('open');
+      openReopenRequestTicket(key);
     });
   });
 }

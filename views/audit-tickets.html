@@ -256,6 +256,64 @@
     button { background: var(--q-grad) !important; border: 0 !important; color: #fff !important; border-radius: 10px !important; box-shadow: 0 6px 18px rgba(109, 94, 252, .28); }
     select, input[type="search"] { border-radius: 10px; border-color: #cdd1e6; }
     th { font-size: 11px; letter-spacing: .08em; color: #5a6082; }
+
+    /* Calmer layout: the controls stay in reach while scrolling, agents fold
+       into one line each, and the page opens them when a filter is set. */
+    .toolbar-card { position: sticky; top: 10px; z-index: 5; }
+    .toolbar { align-items: center; }
+    .toolbar-title strong { font-size: 16px; }
+    .controls { align-items: flex-end; }
+    select, input[type="search"] { min-height: 36px; box-sizing: border-box; }
+    #agent { min-width: 190px; font-weight: 700; }
+    .seg { display: inline-flex; background: #eef0f8; border-radius: 10px; padding: 3px; gap: 2px; }
+    .seg button {
+      background: transparent !important; color: #475569 !important; box-shadow: none !important;
+      padding: 6px 11px; font-size: 12.5px; font-weight: 700; border-radius: 8px !important;
+    }
+    .seg button.active { background: #fff !important; color: #13152c !important; box-shadow: 0 1px 3px rgba(25,22,70,.14) !important; }
+    .btn-ghost {
+      background: #fff !important; color: #4338ca !important; border: 1px solid #cdd1e6 !important;
+      box-shadow: none !important; padding: 8px 12px; font-size: 12.5px;
+    }
+    .btn-ghost:hover { background: #f5f3ff !important; }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 6px; }
+    .stat { background: #fff; border: 1px solid #e3e5f2; border-radius: 14px; padding: 12px 14px; }
+    .stat .n { font-size: 22px; font-weight: 900; color: #13152c; line-height: 1.1; }
+    .stat .l { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #64748b; margin-top: 2px; }
+
+    .focus {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      background: linear-gradient(135deg, rgba(109,94,252,.10), rgba(168,85,247,.08));
+      border: 1px solid rgba(109,94,252,.28); border-radius: 14px; padding: 10px 14px; margin: 14px 0 4px; font-size: 13px;
+    }
+    .focus .agent-code { font-size: 13px; padding: 4px 10px; }
+
+    details.agent > summary { list-style: none; cursor: pointer; }
+    details.agent > summary::-webkit-details-marker { display: none; }
+    details.agent > summary .agent-head { border-bottom: 0; }
+    details.agent[open] > summary .agent-head { border-bottom: 1px solid #e2e8f0; }
+    details.agent > summary:hover { background: #fafbff; }
+    .chev { margin-left: auto; color: #94a3b8; font-size: 12px; transition: transform .15s ease; }
+    details.agent[open] .chev { transform: rotate(90deg); }
+    .agent-card { margin-bottom: 10px; }
+    .agent-card.picked { border-color: rgba(109,94,252,.55); box-shadow: 0 0 0 3px rgba(109,94,252,.15), 0 14px 34px rgba(25,22,70,.08); }
+    .agent-bar { flex: 0 1 140px; height: 6px; background: #eef0f8; border-radius: 999px; overflow: hidden; }
+    .agent-bar span { display: block; height: 100%; background: var(--q-grad); border-radius: 999px; }
+    .owner { font-size: 11px; color: #64748b; white-space: nowrap; }
+    .change.mine .pill { background: #ede9fe; color: #5b21b6; }
+    .change.mine .by { color: #5b21b6; font-weight: 700; }
+    a { color: #4338ca; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .quiet-note { font-size: 12px; color: #94a3b8; margin: 4px 4px 0; }
+
+    @media (max-width: 720px) {
+      main { padding: 14px 16px; }
+      .toolbar-card { position: static; }
+      .controls, .control { width: 100%; }
+      #agent, input[type="search"] { width: 100%; min-width: 0; }
+      .agent-bar { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -268,13 +326,25 @@
   </header>
 
   <main>
-    <section class="card">
+    <section class="card toolbar-card">
       <div class="toolbar">
-        <div>
+        <div class="toolbar-title">
           <strong>Which tickets each agent updated</strong>
           <div class="muted" style="font-size:12px;margin-top:3px;" id="summary">Loading...</div>
         </div>
         <div class="controls">
+          <div class="control">
+            <label for="agent">Agent</label>
+            <select id="agent"><option value="">All agents</option></select>
+          </div>
+          <div class="control">
+            <label>Team</label>
+            <div class="seg" id="scope" role="group" aria-label="Team">
+              <button type="button" data-scope="both" class="active">Both</button>
+              <button type="button" data-scope="support">Support</button>
+              <button type="button" data-scope="cs">CS</button>
+            </div>
+          </div>
           <div class="control">
             <label for="days">Window</label>
             <select id="days">
@@ -285,22 +355,18 @@
             </select>
           </div>
           <div class="control">
-            <label for="scope">Show</label>
-            <select id="scope">
-              <option value="both" selected>Support and CS</option>
-              <option value="support">Support only</option>
-              <option value="cs">CS only</option>
-            </select>
+            <label for="q">Search tickets</label>
+            <input type="search" id="q" placeholder="Ticket no. or subject" autocomplete="off">
           </div>
-          <div class="control">
-            <label for="q">Filter</label>
-            <input type="search" id="q" placeholder="Agent code, ticket no. or subject" autocomplete="off">
+          <div class="control check">
+            <input type="checkbox" id="showQuiet">
+            <label for="showQuiet">Show agents with no activity</label>
           </div>
           <div class="control check">
             <input type="checkbox" id="includeSync">
             <label for="includeSync">Include mail-sync changes</label>
           </div>
-          <button id="refreshBtn">Refresh</button>
+          <button id="refreshBtn" class="btn-ghost" type="button">Refresh</button>
         </div>
       </div>
     </section>
@@ -325,17 +391,57 @@
       return new Date(value).toLocaleString();
     }
 
-    // Last loaded payload, so changing the filter or the scope re-renders
+    // Last loaded payload, so changing the agent, team or search re-renders
     // without a round trip. Only Window and Include-mail-sync change what the
     // server has to send.
     let current = null;
+    let scope = 'both';
+    // Cards the reader opened or closed by hand stay that way across re-renders.
+    const manualOpen = new Map();
+    const UNASSIGNED = '(unassigned)';
+    const PREF_KEY = 'audit_tickets_prefs';
+
+    function loadPrefs() {
+      try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}; } catch (_) { return {}; }
+    }
+    function savePrefs() {
+      try {
+        localStorage.setItem(PREF_KEY, JSON.stringify({
+          agent: document.getElementById('agent').value,
+          scope,
+          days: document.getElementById('days').value,
+          showQuiet: document.getElementById('showQuiet').checked
+        }));
+      } catch (_) {}
+    }
 
     function ticketLabel(t) {
       if (t.number) return '#' + String(t.number).padStart(4, '0');
       return 'ID ' + t.ticketId;
     }
 
-    function changeLine(c) {
+    function changeBy(c, code) {
+      if (!code) return false;
+      return String(c.actor || '').toUpperCase() === code || String(c.accountCode || '').toUpperCase() === code;
+    }
+
+    // A ticket belongs to the picked agent's view if they hold it (either
+    // side) or made one of its changes. This is what narrows the other team's
+    // section too, which the old free-text filter never did.
+    function ticketInvolves(t, code) {
+      if (!code) return true;
+      return t.assignedAgent === code || t.csAgent === code || t.changes.some(c => changeBy(c, code));
+    }
+
+    function ticketMatchesSearch(t, q) {
+      if (!q) return true;
+      return String(t.subject || '').toLowerCase().includes(q)
+        || ticketLabel(t).toLowerCase().includes(q)
+        || String(t.number || '').includes(q)
+        || String(t.ticketId).includes(q);
+    }
+
+    function changeLine(c, picked) {
       const from = c.from ? '<span class="val">' + esc(c.from) + '</span>' : '<span class="muted">empty</span>';
       const to = c.to ? '<span class="val">' + esc(c.to) + '</span>' : '<span class="muted">empty</span>';
       // Created and Note added have no meaningful "from", so they read as a
@@ -348,20 +454,21 @@
       // when they do, both are worth seeing.
       const who = [c.actor ? 'by ' + esc(c.actor) : null, c.account ? '(' + esc(c.account) + ')' : null, c.source ? esc(c.source) : null]
         .filter(Boolean).join(' ');
-      return '<div class="change">'
+      return '<div class="change' + (changeBy(c, picked) ? ' mine' : '') + '">'
         + '<span class="pill' + (c.sync ? ' sync' : '') + '">' + esc(c.label) + '</span>'
         + '<span>' + body + '</span>'
         + '<span class="by">' + esc(formatDate(c.at)) + (who ? ' ' + who : '') + '</span>'
         + '</div>';
     }
 
-    function ticketRow(t) {
-      const first = t.changes.length ? changeLine(t.changes[0]) : '';
+    function ticketRow(t, picked) {
+      const first = t.changes.length ? changeLine(t.changes[0], picked) : '';
       const rest = t.changes.slice(1);
       const more = rest.length
         ? '<details><summary>' + rest.length + ' earlier change' + (rest.length > 1 ? 's' : '') + '</summary>'
-          + rest.map(changeLine).join('') + '</details>'
+          + rest.map(c => changeLine(c, picked)).join('') + '</details>'
         : '';
+      const owners = [t.assignedAgent ? 'Support ' + esc(t.assignedAgent) : null, t.csAgent ? 'CS ' + esc(t.csAgent) : null].filter(Boolean).join(' · ');
       return '<tr>'
         + '<td class="tno">' + esc(ticketLabel(t)) + '</td>'
         // The board deep-links on externalId (its own ticket id). A manual
@@ -369,7 +476,8 @@
         // rather than becoming a link that goes nowhere.
         + '<td>' + (t.externalId
           ? '<a href="/?ticket=' + encodeURIComponent(t.externalId) + '" title="Open on the board">' + esc(t.subject || '(no subject)') + '</a>'
-          : esc(t.subject || '(no subject)')) + '</td>'
+          : esc(t.subject || '(no subject)'))
+          + (owners ? '<div class="owner">' + owners + '</div>' : '') + '</td>'
         + '<td class="status">' + esc(t.status || '-') + '</td>'
         + '<td class="count">' + t.eventCount + '</td>'
         + '<td class="when">' + esc(formatDate(t.lastAt)) + '</td>'
@@ -377,43 +485,69 @@
         + '</tr>';
     }
 
-    function agentCard(agent, query) {
+    // Returns null when the card has nothing to show under the current filters.
+    function agentCard(agent, opts) {
+      const { picked, q, showQuiet, maxEvents } = opts;
+      const isPicked = !!picked && agent.code === picked;
       let tickets = agent.tickets;
-      if (query) {
-        const q = query.toLowerCase();
-        // An agent matched by code keeps all of its tickets - "show me what SFA
-        // did" should not also filter the ticket list by "sfa".
-        if (!agent.code.toLowerCase().includes(q)) {
-          tickets = tickets.filter(t => String(t.subject || '').toLowerCase().includes(q)
-            || String(t.number || '').includes(q)
-            || String(t.ticketId).includes(q));
-          if (!tickets.length) return '';
-        }
+      if (picked && !isPicked) tickets = tickets.filter(t => ticketInvolves(t, picked));
+      if (q) tickets = tickets.filter(t => ticketMatchesSearch(t, q));
+      const filtering = !!(picked || q);
+      if (!tickets.length && !isPicked) {
+        // With no filter, a roster agent with nothing in the window is listed
+        // only when asked for.
+        if (filtering || agent.eventCount || !showQuiet) return null;
       }
+
+      const events = filtering ? tickets.reduce((n, t) => n + t.eventCount, 0) : agent.eventCount;
       const codeClass = 'agent-code' + (agent.kind === 'cs' ? ' cs' : '') + (agent.known ? '' : ' unknown');
+      const pct = maxEvents ? Math.max(4, Math.round((agent.eventCount / maxEvents) * 100)) : 0;
       const head = '<div class="agent-head">'
         + '<span class="' + codeClass + '">' + esc(agent.code) + '</span>'
-        + '<span class="agent-stat"><strong>' + tickets.length + '</strong> ticket' + (tickets.length === 1 ? '' : 's') + ' updated</span>'
-        + '<span class="agent-stat"><strong>' + agent.eventCount + '</strong> update' + (agent.eventCount === 1 ? '' : 's') + '</span>'
+        + '<span class="agent-stat"><strong>' + tickets.length + '</strong> ticket' + (tickets.length === 1 ? '' : 's') + '</span>'
+        + '<span class="agent-stat"><strong>' + events + '</strong> update' + (events === 1 ? '' : 's') + '</span>'
+        + (agent.eventCount ? '<span class="agent-bar" title="Compared with the busiest agent"><span style="width:' + pct + '%"></span></span>' : '')
         + '<span class="agent-stat muted">' + (agent.lastActivityAt ? 'last ' + esc(formatDate(agent.lastActivityAt)) : 'no activity in this window') + '</span>'
         + (agent.known ? '' : '<span class="agent-stat muted">not on the current roster</span>')
+        + '<span class="chev" aria-hidden="true">&#9654;</span>'
         + '</div>';
-      if (!tickets.length) {
-        return '<section class="card">' + head + '<div class="agent-quiet">No ticket updates in this window.</div></section>';
-      }
-      return '<section class="card">' + head
-        + '<div class="scroll-x"><table><thead><tr>'
-        + '<th>Ticket</th><th>Subject</th><th>Status</th><th>Updates</th><th>Last update</th><th>Most recent change</th>'
-        + '</tr></thead><tbody>'
-        + tickets.map(ticketRow).join('')
-        + '</tbody></table></div></section>';
+      const cardKey = agent.kind + ':' + agent.code;
+      const open = manualOpen.has(cardKey) ? manualOpen.get(cardKey) : (isPicked || filtering);
+      const body = tickets.length
+        ? '<div class="scroll-x"><table><thead><tr>'
+          + '<th>Ticket</th><th>Subject</th><th>Status</th><th>Updates</th><th>Last update</th><th>Most recent change</th>'
+          + '</tr></thead><tbody>'
+          + tickets.map(t => ticketRow(t, picked)).join('')
+          + '</tbody></table></div>'
+        : '<div class="agent-quiet">No ticket updates in this window.</div>';
+      return {
+        picked: isPicked,
+        html: '<section class="card agent-card' + (isPicked ? ' picked' : '') + '">'
+          + '<details class="agent" data-key="' + esc(cardKey) + '"' + (open ? ' open' : '') + '>'
+          + '<summary>' + head + '</summary>' + body
+          + '</details></section>'
+      };
+    }
+
+    function populateAgentPicker() {
+      const sel = document.getElementById('agent');
+      const keep = sel.value || loadPrefs().agent || '';
+      const codes = kind => (current[kind] || []).map(a => a.code).filter(c => c && c !== UNASSIGNED).sort();
+      const group = (label, list) => list.length
+        ? '<optgroup label="' + esc(label) + '">' + list.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('') + '</optgroup>'
+        : '';
+      const support = codes('support');
+      const cs = codes('cs').filter(c => !support.includes(c));
+      sel.innerHTML = '<option value="">All agents</option>' + group('Support', support) + group('CS', cs);
+      sel.value = [...support, ...cs].includes(keep) ? keep : '';
     }
 
     function render() {
       const content = document.getElementById('content');
       if (!current) return;
-      const scope = document.getElementById('scope').value;
-      const query = document.getElementById('q').value.trim();
+      const picked = document.getElementById('agent').value;
+      const q = document.getElementById('q').value.trim().toLowerCase();
+      const showQuiet = document.getElementById('showQuiet').checked;
       const blocks = [];
 
       if (current.truncated) {
@@ -421,16 +555,56 @@
       }
 
       const sections = [];
-      if (scope !== 'cs') sections.push(['Support agents', current.support]);
-      if (scope !== 'support') sections.push(['CS agents', current.cs]);
+      if (scope !== 'cs') sections.push(['Support agents', current.support || []]);
+      if (scope !== 'support') sections.push(['CS agents', current.cs || []]);
+      const maxEvents = Math.max(1, ...[...(current.support || []), ...(current.cs || [])].map(a => a.eventCount || 0));
 
-      for (const [title, agents] of sections) {
-        const cards = agents.map(a => agentCard(a, query)).filter(Boolean);
+      // Totals over what is actually on screen, so the tiles agree with the cards.
+      const visibleTickets = new Map();
+      const rendered = sections.map(([title, agents]) => {
+        const cards = agents.map(a => agentCard(a, { picked, q, showQuiet, maxEvents })).filter(Boolean);
+        // The picked agent leads its section.
+        cards.sort((a, b) => (b.picked ? 1 : 0) - (a.picked ? 1 : 0));
+        agents.forEach(a => a.tickets.forEach(t => {
+          if ((!picked || a.code === picked || ticketInvolves(t, picked)) && ticketMatchesSearch(t, q)) visibleTickets.set(String(t.ticketId), t);
+        }));
+        return [title, cards];
+      });
+
+      const shownAgents = rendered.reduce((n, [, cards]) => n + cards.length, 0);
+      const updates = [...visibleTickets.values()].reduce((n, t) => n + t.eventCount, 0);
+      blocks.push('<div class="stats">'
+        + '<div class="stat"><div class="n">' + visibleTickets.size + '</div><div class="l">Tickets</div></div>'
+        + '<div class="stat"><div class="n">' + updates + '</div><div class="l">Updates</div></div>'
+        + '<div class="stat"><div class="n">' + shownAgents + '</div><div class="l">Agents shown</div></div>'
+        + '</div>');
+
+      if (picked) {
+        blocks.push('<div class="focus"><span class="agent-code">' + esc(picked) + '</span>'
+          + '<span>Every section shows only tickets <strong>' + esc(picked) + '</strong> holds or changed. Their own changes are highlighted.</span>'
+          + '<button type="button" class="btn-ghost" id="clearAgent" style="margin-left:auto;">Show all agents</button></div>');
+      }
+
+      for (const [title, cards] of rendered) {
         blocks.push('<div class="section-title">' + esc(title) + ' (' + cards.length + ')</div>');
-        blocks.push(cards.length ? cards.join('') : '<div class="card"><div class="empty">Nothing matches that filter.</div></div>');
+        blocks.push(cards.length
+          ? cards.map(c => c.html).join('')
+          : '<div class="card"><div class="empty">' + (picked || q ? 'Nothing here for this filter.' : 'No activity in this window.') + '</div></div>');
+      }
+      if (!showQuiet && !picked && !q) {
+        blocks.push('<div class="quiet-note">Agents with no updates in this window are hidden. Tick "Show agents with no activity" to list them.</div>');
       }
 
       content.innerHTML = blocks.join('');
+      content.querySelectorAll('details.agent').forEach(d => {
+        d.addEventListener('toggle', () => manualOpen.set(d.dataset.key, d.open));
+      });
+      document.getElementById('clearAgent')?.addEventListener('click', () => {
+        document.getElementById('agent').value = '';
+        manualOpen.clear();
+        savePrefs();
+        render();
+      });
     }
 
     async function loadAudit() {
@@ -453,6 +627,7 @@
         }
 
         current = data;
+        populateAgentPicker();
         summary.textContent = data.totals.events + ' update'
           + (data.totals.events === 1 ? '' : 's')
           + ' across ' + data.totals.tickets + ' ticket' + (data.totals.tickets === 1 ? '' : 's')
@@ -480,8 +655,29 @@
     document.getElementById('refreshBtn').addEventListener('click', loadAudit);
     document.getElementById('days').addEventListener('change', loadAudit);
     document.getElementById('includeSync').addEventListener('change', loadAudit);
-    document.getElementById('scope').addEventListener('change', render);
-    document.getElementById('q').addEventListener('input', render);
+    document.getElementById('agent').addEventListener('change', () => { manualOpen.clear(); savePrefs(); render(); });
+    document.getElementById('showQuiet').addEventListener('change', () => { savePrefs(); render(); });
+    document.getElementById('days').addEventListener('change', savePrefs);
+    document.querySelectorAll('#scope [data-scope]').forEach(btn => btn.addEventListener('click', () => {
+      scope = btn.dataset.scope;
+      document.querySelectorAll('#scope [data-scope]').forEach(b => b.classList.toggle('active', b === btn));
+      savePrefs();
+      render();
+    }));
+    let searchTimer = null;
+    document.getElementById('q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 150); });
+
+    // Last choices come back with the page.
+    (function restorePrefs() {
+      const p = loadPrefs();
+      if (['both', 'support', 'cs'].includes(p.scope)) {
+        scope = p.scope;
+        document.querySelectorAll('#scope [data-scope]').forEach(b => b.classList.toggle('active', b.dataset.scope === scope));
+      }
+      const daysEl = document.getElementById('days');
+      if (p.days && [...daysEl.options].some(o => o.value === String(p.days))) daysEl.value = String(p.days);
+      document.getElementById('showQuiet').checked = !!p.showQuiet;
+    })();
     loadAudit();
   </script>
 </body>
