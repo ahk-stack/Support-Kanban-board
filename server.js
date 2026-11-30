@@ -2366,13 +2366,16 @@ async function noteAuthorUserId(comment, fallbackUserId) {
 }
 
 /* Taking tickets from colleagues. A support agent may take at most
-   SUPPORT_TAKE_DAILY_LIMIT tickets a day that another agent was holding.
-   Tickets held by SUPPORT_TAKE_FREE_FROM (SGU, who parks the overflow) are
-   free to take, as many as anyone wants, and so are unassigned ones. Admins
-   are not limited: handing work around is their job.
+   SUPPORT_TAKE_DAILY_LIMIT tickets a day from EACH colleague (2 from ZIO and
+   2 from MEZ on the same day is fine; a third from ZIO is not).
+   SUPPORT_TAKE_FREE_FROM (SGU, who parks the overflow) is outside the rule
+   both ways: anyone may take as many of his tickets as they like, and he may
+   take as many as he likes from anyone. Unassigned tickets are free too, and
+   admins are not limited: handing work around is their job.
 
-   Counted here, where every save passes, in a server-owned log keyed by agent
-   and Tunisia day (the server's zone); no board can write it. */
+   Counted here, where every save passes, in a server-owned log
+   {TAKER: {day, from: {HOLDER: [ticketIds]}}} for the Tunisia day (the
+   server's zone); no board can write it. */
 const SUPPORT_TAKE_DAILY_LIMIT = Math.max(1, Number(process.env.SUPPORT_TAKE_DAILY_LIMIT || 2) || 2);
 const SUPPORT_TAKE_FREE_FROM = String(process.env.SUPPORT_TAKE_FREE_FROM || 'SGU').trim().toUpperCase();
 function localDayKey(ms = Date.now()) { return new Date(ms).toLocaleDateString('en-CA'); }
@@ -2497,20 +2500,24 @@ function applyRolePermissionsToStateWrite(currentState, nextState, actor) {
     const today = localDayKey();
     const takeLog = {};
     for (const [code, entry] of Object.entries(asPlainMap(currentState.supportTakeLog))) {
-      if (entry && entry.day === today && Array.isArray(entry.ids)) takeLog[code] = { day: today, ids: [...entry.ids] };
+      if (!entry || entry.day !== today) continue;
+      const from = {};
+      for (const [holder, ids] of Object.entries(asPlainMap(entry.from))) if (Array.isArray(ids)) from[holder] = [...ids];
+      takeLog[code] = { day: today, from };
     }
     // True when this change is one take too many for today; records it otherwise.
     const overTakeLimit = (ticketId, before, after) => {
-      if (!limited || !me || after.toUpperCase() !== me) return false;
+      if (!limited || !me || after.toUpperCase() !== me || me === SUPPORT_TAKE_FREE_FROM) return false;
       const from = before.toUpperCase();
       if (!from || from === me || from === SUPPORT_TAKE_FREE_FROM) return false;
       // Only a change this board actually made: an older copy carried along is
       // refused by the assignment merge anyway and is not a take.
       if (Number(incomingAssignTouched[ticketId] || 0) <= Number(currentAssignTouched[ticketId] || 0)) return false;
-      const entry = takeLog[me] || (takeLog[me] = { day: today, ids: [] });
-      if (entry.ids.includes(String(ticketId))) return false;
-      if (entry.ids.length >= SUPPORT_TAKE_DAILY_LIMIT) return true;
-      entry.ids.push(String(ticketId));
+      const entry = takeLog[me] || (takeLog[me] = { day: today, from: {} });
+      const ids = entry.from[from] || (entry.from[from] = []);
+      if (ids.includes(String(ticketId))) return false;
+      if (ids.length >= SUPPORT_TAKE_DAILY_LIMIT) return true;
+      ids.push(String(ticketId));
       return false;
     };
     Object.keys(incomingAssignee).forEach((ticketId) => {
@@ -2540,7 +2547,7 @@ function applyRolePermissionsToStateWrite(currentState, nextState, actor) {
       // stored assignment in the merge that follows.
       if (Object.prototype.hasOwnProperty.call(currentAssignTouched, ticketId)) incomingAssignTouched[ticketId] = currentAssignTouched[ticketId];
       refused.push(overLimit
-        ? { field: 'ticketAssignee', id: ticketId, claims: [after], reason: 'take_limit', limit: SUPPORT_TAKE_DAILY_LIMIT, freeFrom: SUPPORT_TAKE_FREE_FROM }
+        ? { field: 'ticketAssignee', id: ticketId, claims: [after], reason: 'take_limit', from: before.toUpperCase(), limit: SUPPORT_TAKE_DAILY_LIMIT, freeFrom: SUPPORT_TAKE_FREE_FROM }
         : { field: 'ticketAssignee', id: ticketId, claims: [after] });
     });
     nextState.supportTakeLog = takeLog;

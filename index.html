@@ -9862,36 +9862,50 @@ let ticketSendBackAlerts={};
    14 days, written by the server (recordTakenAlerts) - so the agent who had
    the ticket finds out in My Alerts. */
 let ticketTakenAlerts={};
-/* {AGENT: {day, ids}} - who took which tickets from colleagues today. Written
-   only by the server; read here to say no before trying. */
+/* {TAKER: {day, from: {HOLDER: [ticketIds]}}} - who took which tickets from
+   which colleague today. Written only by the server; read here to say no
+   before trying. The limit is per colleague: 2 from ZIO and 2 from MEZ on the
+   same day is fine. SGU is outside the rule both ways - his tickets are free
+   for anyone to take, and he may take from anyone. */
 const supportTakeLog={};
 const SUPPORT_TAKE_DAILY_LIMIT=2;
 const SUPPORT_TAKE_FREE_FROM='SGU';
 function localDayKey(ms=boardNow()){return new Date(ms).toLocaleDateString('en-CA',{timeZone:'Africa/Tunis'});}
-// Whether taking this ticket now would be one take too many today. Admins are
-// never limited; tickets held by SGU, unassigned ones and your own never count.
-function takeLimitBlocks(ticketId,agentCode){
-  if(currentUserIsAdmin())return false;
+// The holder a take by this person would be counted against, or '' when the
+// take does not count at all.
+function takeCountedFrom(ticketId,agentCode){
+  if(currentUserIsAdmin())return'';
   const me=agentIdentityCode(currentUser());
-  if(!me||agentIdentityCode(agentCode)!==me)return false;
+  if(!me||me===SUPPORT_TAKE_FREE_FROM||agentIdentityCode(agentCode)!==me)return'';
   const from=agentIdentityCode(ticketAssignee[ticketId]||'');
-  if(!from||from===me||from===SUPPORT_TAKE_FREE_FROM)return false;
+  if(!from||from===me||from===SUPPORT_TAKE_FREE_FROM)return'';
+  return from;
+}
+function takesTodayFrom(from){
+  const me=agentIdentityCode(currentUser());
   const entry=supportTakeLog[me];
-  const ids=entry&&entry.day===localDayKey()&&Array.isArray(entry.ids)?entry.ids:[];
+  if(!entry||entry.day!==localDayKey()||!entry.from||typeof entry.from!=='object')return[];
+  return Array.isArray(entry.from[from])?entry.from[from]:[];
+}
+// Whether taking this ticket now would be one take too many from its holder today.
+function takeLimitBlocks(ticketId,agentCode){
+  const from=takeCountedFrom(ticketId,agentCode);
+  if(!from)return false;
+  const ids=takesTodayFrom(from);
   if(ids.includes(String(ticketId)))return false;
   return ids.length>=SUPPORT_TAKE_DAILY_LIMIT;
 }
 // Counts a take here at once, so a third one is refused before the save comes back.
 function noteLocalTake(ticketId,agentCode){
-  if(currentUserIsAdmin())return;
+  const from=takeCountedFrom(ticketId,agentCode);
+  if(!from)return;
   const me=agentIdentityCode(currentUser());
-  const from=agentIdentityCode(ticketAssignee[ticketId]||'');
-  if(!me||agentIdentityCode(agentCode)!==me||!from||from===me||from===SUPPORT_TAKE_FREE_FROM)return;
   const today=localDayKey();
-  if(!supportTakeLog[me]||supportTakeLog[me].day!==today)supportTakeLog[me]={day:today,ids:[]};
-  if(!supportTakeLog[me].ids.includes(String(ticketId)))supportTakeLog[me].ids.push(String(ticketId));
+  if(!supportTakeLog[me]||supportTakeLog[me].day!==today||!supportTakeLog[me].from)supportTakeLog[me]={day:today,from:{}};
+  const ids=supportTakeLog[me].from[from]||(supportTakeLog[me].from[from]=[]);
+  if(!ids.includes(String(ticketId)))ids.push(String(ticketId));
 }
-function takeLimitMessage(){return`You can take ${SUPPORT_TAKE_DAILY_LIMIT} tickets a day from colleagues - tickets from ${SUPPORT_TAKE_FREE_FROM} don't count`;}
+function takeLimitMessage(from){return`You can take ${SUPPORT_TAKE_DAILY_LIMIT} tickets a day from ${from?from:'each colleague'} - tickets from ${SUPPORT_TAKE_FREE_FROM} are unlimited`;}
 // ticketId -> when the client's reply brought a resolved ticket back. Only
 // ever added to or moved forward (server merges it additively), and read only
 // while the ticket is open again - see reopenTicketFromClientReply.
@@ -10347,7 +10361,7 @@ async function apiSaveState(payload){
         const what=fields.includes('ticketSnooze')&&fields.length===1
           ?`At most ${SNOOZE_MAX_PER_AGENT} snoozed tickets per support agent - that snooze was not saved`
           :refused.some(r=>r?.reason==='take_limit')
-          ?takeLimitMessage()+' - that ticket stays where it was'
+          ?takeLimitMessage(refused.find(r=>r?.reason==='take_limit')?.from)+' - that ticket stays where it was'
           :fields.includes('ticketAssignee')&&fields.length===1
           ?'Support assignment is CS-only - that change was not saved'
           :fields.includes('ticketCSOwner')&&fields.length===1
@@ -16737,7 +16751,7 @@ function applyTicketAgentSelection(id,previousAgent,selected){
      that is what this checks against. */
   const supportAgent=agentIdentityCode(selected);
   if(!supportAgent||!assignableSupportAgents().includes(supportAgent))return;
-  if(takeLimitBlocks(id,supportAgent)){showToast(takeLimitMessage(),'warn');renderBoard();return;}
+  if(takeLimitBlocks(id,supportAgent)){showToast(takeLimitMessage(takeCountedFrom(id,supportAgent)),'warn');renderBoard();return;}
   noteLocalTake(id,supportAgent);
   if(!ticketCSOwner[id]&&!manualCSOverride[id]){
     const cs=currentUserCSAgent();
@@ -18769,7 +18783,7 @@ async function bulkAssign(agent){
   // support agent rather than sent and refused ticket by ticket.
   // The daily take limit counts as it goes, one ticket at a time.
   const allowed=[];let overLimit=0;
-  all.forEach(id=>{const t=allTickets.find(x=>x.id===id);if(!t||!currentUserCanAssignTicketTo(t,code))return;if(takeLimitBlocks(id,code)){overLimit++;return;}allowed.push(id);const me=agentIdentityCode(currentUser());const from=agentIdentityCode(ticketAssignee[id]||'');if(!currentUserIsAdmin()&&code===me&&from&&from!==me&&from!==SUPPORT_TAKE_FREE_FROM){const e=supportTakeLog[me]&&supportTakeLog[me].day===localDayKey()?supportTakeLog[me]:(supportTakeLog[me]={day:localDayKey(),ids:[]});if(!e.ids.includes(String(id)))e.ids.push(String(id));}});
+  all.forEach(id=>{const t=allTickets.find(x=>x.id===id);if(!t||!currentUserCanAssignTicketTo(t,code))return;if(takeLimitBlocks(id,code)){overLimit++;return;}allowed.push(id);noteLocalTake(id,code);});
   if(overLimit)showToast(takeLimitMessage()+` - ${overLimit} skipped`,'warn');
   if(!allowed.length)return showToast('You cannot reassign any of the selected tickets','warn');
   const before=captureTicketState(allowed,['assignee']);
@@ -20313,7 +20327,7 @@ function renderEmContext(){
     // rule - a support agent may accept one that names them, not one that
     // names a colleague.
     if(!currentUserCanAssignTicketTo(ticket,agent))return showToast(assignRefusedMessage(),'warn');
-    if(takeLimitBlocks(id,agent))return showToast(takeLimitMessage(),'warn');
+    if(takeLimitBlocks(id,agent))return showToast(takeLimitMessage(takeCountedFrom(id,agent)),'warn');
     noteLocalTake(id,agent);
     const before=captureTicketState([id],['assignee']);
     setTicketAssignee(id,agent,Date.now(),source);
