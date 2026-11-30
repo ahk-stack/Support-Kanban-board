@@ -7452,6 +7452,10 @@ input[type="radio"] { accent-color: var(--primary); }
 
 /* Comments */
 .comment-avatar { border-radius: 9px; font-size: 11px; }
+/* Inky signs the notes the board writes by itself. */
+.comment-avatar.comment-avatar-inky { background: linear-gradient(135deg, #6d5efc, #a855f7); font-size: 17px; line-height: 1; }
+.comment-item.comment-auto .comment-author { color: #7c3aed; }
+.comment-item.comment-auto .comment-bubble { background: color-mix(in srgb, #a855f7 6%, var(--surface, #fff)); }
 .comment-bubble { background: var(--surface-soft); border-color: var(--border); border-radius: 4px 14px 14px 14px; }
 .comment-author { font-weight: 700; }
 .compose-area { background: var(--surface-soft); border-radius: 0 0 20px 20px; }
@@ -9245,6 +9249,30 @@ const ALL_AGENTS=[...SUPPORT_AGENTS,...CS_AGENTS];
 const FORMER_SUPPORT_AGENTS=new Set();
 const FORMER_CS_AGENTS=new Set();
 const CLIENT_TAG='CLIENT';
+/* Notes the board writes by itself (a reply sent, a translation, a send-back)
+   are signed by Inky, the board's octopus scribe, not by a person: the
+   database stores each note under whichever login saved it, so these used to
+   come back under a CS agent's name who never wrote them. The tag travels with
+   the note into the database, which is how a reload still knows it is Inky's;
+   the text prefixes catch the ones written before the tag existed. */
+const AUTO_NOTE_AUTHOR='INKY';
+const AUTO_NOTE_TAG='AUTO-NOTE';
+const AUTO_NOTE_PREFIXES=['Replied to ','Reply sent in ','CS sent back from Resolved','Sent back from Resolved'];
+function isAutoNote(c){
+  if(!c)return false;
+  if(Array.isArray(c.tags)&&c.tags.includes(AUTO_NOTE_TAG))return true;
+  if(String(c.author||'').toUpperCase()===AUTO_NOTE_AUTHOR)return true;
+  const text=String(c.text||c.comment||'');
+  return AUTO_NOTE_PREFIXES.some(p=>text.startsWith(p));
+}
+// Tags a person put on a note; the auto-note marker is bookkeeping, never shown.
+function shownNoteTags(c){return (Array.isArray(c?.tags)?c.tags:[]).filter(t=>t!==AUTO_NOTE_TAG);}
+function noteAuthorLabel(c){return isAutoNote(c)?'Inky':String(c?.author||'SYSTEM');}
+function noteAvatarHtml(c){
+  if(isAutoNote(c))return '<div class="comment-avatar comment-avatar-inky" title="Inky, the board\'s scribe - writes the automatic notes">&#128025;</div>';
+  const bg=ALL_AGENTS.includes(c.author)?agentColor(c.author):'var(--slate-600)';
+  return `<div class="comment-avatar" style="background:${bg}">${esc(c.author)}</div>`;
+}
 const EMAIL_MAP=Object.fromEntries(ALL_AGENTS.map(t=>[t,t.toLowerCase()+'@quinta.im']));
 function isKnownSupportAgent(code){return SUPPORT_AGENTS.includes(code)||FORMER_SUPPORT_AGENTS.has(code);}
 function isKnownCSAgent(code){return CS_AGENTS.includes(code)||FORMER_CS_AGENTS.has(code);}
@@ -9274,7 +9302,7 @@ const READ_TOOL='mcp__5e170d94-d04a-4d6f-be72-371547a2bf8b__read_resource';
 const HS_SEARCH='mcp__d3a4e2ad-3765-4c9a-b998-9479d5f47680__search_crm_objects';
 const HS_INSIGHTS={userIntent:'Enrich support tickets with HubSpot contact and company data',satisfaction:'NEUTRAL'};
 const SUPPORT_BOX='helpdesk@quinta.im';
-const CATEGORIES=['Content / RYA','Integration','Config Request','Platform / Access','IT Escalation','Onboarding','Other','Spam'];
+const CATEGORIES=['Content / RYA','Integration','Config Request','Platform / Access','IT Escalation','Onboarding','Training & How-to','Feature Request','Billing & Contract','Other','Spam'];
 const PRIORITIES=['High','Medium','Low'];
 const TICKET_SUBTYPES=[
 {id:'1.1',type:'Content / RYA',label:'Wrong answer – dialog exists, data incorrect',tier:'P3',priority:'Medium',responseHours:24},
@@ -9285,6 +9313,10 @@ const TICKET_SUBTYPES=[
 {id:'1.6',type:'Content / RYA',label:'Wrong language – response in incorrect language',tier:'P3',priority:'Medium',responseHours:24},
 {id:'1.7',type:'Content / RYA',label:'Hotelier-blocked – awaiting hotel validation',tier:'Paused',priority:'Low',responseHours:null},
 {id:'1.8',type:'Content / RYA',label:'Fallback triggered incorrectly – dialog exists but unreached',tier:'P2',priority:'High',responseHours:4},
+{id:'1.9',type:'Content / RYA',label:'Off-brand tone – right answer, wrong voice for the hotel',tier:'P3',priority:'Medium',responseHours:24},
+{id:'1.10',type:'Content / RYA',label:'Seasonal refresh – holiday, event or season content to update',tier:'P3',priority:'Medium',responseHours:24},
+{id:'1.11',type:'Content / RYA',label:'Conflicting answers – two dialogs say different things',tier:'P3',priority:'Medium',responseHours:24},
+{id:'1.12',type:'Content / RYA',label:'Missing media – photo, menu or PDF not showing',tier:'P3',priority:'Medium',responseHours:24},
 {id:'2.1',type:'Integration',label:'PMS sync failure',tier:'P2',priority:'High',responseHours:4},
 {id:'2.2',type:'Integration',label:'Booking engine broken',tier:'P1',priority:'High',responseHours:2},
 {id:'2.3',type:'Integration',label:'Channel disconnected',tier:'P2',priority:'High',responseHours:4},
@@ -9294,26 +9326,56 @@ const TICKET_SUBTYPES=[
 {id:'2.7',type:'Integration',label:'Velma script missing',tier:'P2',priority:'High',responseHours:4},
 {id:'2.8',type:'Integration',label:'Payment gateway failure',tier:'P1',priority:'High',responseHours:2},
 {id:'2.9',type:'Integration',label:'Channel mapping error',tier:'P3',priority:'Medium',responseHours:24},
+{id:'2.10',type:'Integration',label:'Rates or availability mismatch – Velma quotes a different price',tier:'P2',priority:'High',responseHours:4},
+{id:'2.11',type:'Integration',label:'Webhook or API call not firing',tier:'P2',priority:'High',responseHours:4},
+{id:'2.12',type:'Integration',label:'Duplicate or ghost bookings created',tier:'P1',priority:'High',responseHours:2},
 {id:'3.1',type:'Config Request',label:'Dialog update',tier:'P3',priority:'Medium',responseHours:24},
 {id:'3.2',type:'Config Request',label:'New dialog filling',tier:'P3',priority:'Medium',responseHours:24},
 {id:'3.3',type:'Config Request',label:'Channel implementation',tier:'P3',priority:'Medium',responseHours:24},
 {id:'3.4',type:'Config Request',label:'Language addition',tier:'P3',priority:'Medium',responseHours:24},
 {id:'3.5',type:'Config Request',label:'Transactional link update',tier:'P3',priority:'Medium',responseHours:24},
 {id:'3.6',type:'Config Request',label:'BE implementation',tier:'P3',priority:'Medium',responseHours:24},
+{id:'3.7',type:'Config Request',label:'Widget look & feel – colours, avatar, position',tier:'P3',priority:'Medium',responseHours:24},
+{id:'3.8',type:'Config Request',label:'Welcome message or greeting change',tier:'P3',priority:'Medium',responseHours:24},
+{id:'3.9',type:'Config Request',label:'Opening hours or contact details update',tier:'P3',priority:'Medium',responseHours:24},
+{id:'3.10',type:'Config Request',label:'Promo, offer or campaign setup',tier:'P3',priority:'Medium',responseHours:24},
+{id:'3.11',type:'Config Request',label:'Upsell or add-on configuration',tier:'P3',priority:'Medium',responseHours:24},
+{id:'3.12',type:'Config Request',label:'Human handover or escalation routing',tier:'P3',priority:'Medium',responseHours:24},
 {id:'4.1',type:'Platform / Access',label:'Velma fully down',tier:'P1',priority:'High',responseHours:2},
 {id:'4.2',type:'Platform / Access',label:'Account access issue',tier:'P3',priority:'Medium',responseHours:24},
 {id:'4.3',type:'Platform / Access',label:'Account status stuck',tier:'P3',priority:'Medium',responseHours:24},
 {id:'4.4',type:'Platform / Access',label:'Feature not activated',tier:'P3',priority:'Medium',responseHours:24},
 {id:'4.5',type:'Platform / Access',label:'Analytics not showing',tier:'P3',priority:'Medium',responseHours:24},
+{id:'4.6',type:'Platform / Access',label:'User invite or role change',tier:'P3',priority:'Medium',responseHours:24},
+{id:'4.7',type:'Platform / Access',label:'Notifications or email alerts not received',tier:'P3',priority:'Medium',responseHours:24},
+{id:'4.8',type:'Platform / Access',label:'Password or 2FA reset',tier:'P2',priority:'High',responseHours:4},
+{id:'4.9',type:'Platform / Access',label:'Dashboard slow or not loading',tier:'P3',priority:'Medium',responseHours:24},
 {id:'5.1',type:'IT Escalation',label:'Platform bug',tier:'P1',priority:'High',responseHours:2},
 {id:'5.2',type:'IT Escalation',label:'Connector bug',tier:'P2',priority:'High',responseHours:4},
 {id:'5.3',type:'IT Escalation',label:'Intent detection failure',tier:'P2',priority:'High',responseHours:4},
 {id:'5.4',type:'IT Escalation',label:'Infrastructure timeout',tier:'P1',priority:'High',responseHours:2},
+{id:'5.5',type:'IT Escalation',label:'Conversations or data missing',tier:'P1',priority:'High',responseHours:2},
+{id:'5.6',type:'IT Escalation',label:'Security or privacy concern',tier:'P1',priority:'High',responseHours:2},
+{id:'5.7',type:'IT Escalation',label:'Widget not loading on the hotel website',tier:'P2',priority:'High',responseHours:4},
 {id:'6.1',type:'Onboarding',label:'Account creation',tier:'P3',priority:'Medium',responseHours:24},
 {id:'6.2',type:'Onboarding',label:'Prefilling',tier:'P3',priority:'Medium',responseHours:24},
 {id:'6.3',type:'Onboarding',label:'Double check',tier:'P3',priority:'Medium',responseHours:24},
 {id:'6.4',type:'Onboarding',label:'Content audit',tier:'P3',priority:'Medium',responseHours:24},
-{id:'6.5',type:'Onboarding',label:'Data validation',tier:'P3',priority:'Medium',responseHours:24}
+{id:'6.5',type:'Onboarding',label:'Data validation',tier:'P3',priority:'Medium',responseHours:24},
+{id:'6.6',type:'Onboarding',label:'Kick-off and go-live planning',tier:'P3',priority:'Medium',responseHours:24},
+{id:'6.7',type:'Onboarding',label:'Website widget installation',tier:'P3',priority:'Medium',responseHours:24},
+{id:'6.8',type:'Onboarding',label:'Migration from a previous provider',tier:'P3',priority:'Medium',responseHours:24},
+{id:'7.1',type:'Training & How-to',label:'How do I…? – quick product question',tier:'P3',priority:'Medium',responseHours:24},
+{id:'7.2',type:'Training & How-to',label:'Team training session request',tier:'P3',priority:'Medium',responseHours:24},
+{id:'7.3',type:'Training & How-to',label:'Best-practice review of the setup',tier:'P4',priority:'Low',responseHours:48},
+{id:'7.4',type:'Training & How-to',label:'Reports and analytics walkthrough',tier:'P4',priority:'Low',responseHours:48},
+{id:'8.1',type:'Feature Request',label:'Brand-new feature idea',tier:'P4',priority:'Low',responseHours:48},
+{id:'8.2',type:'Feature Request',label:'Improvement to an existing feature',tier:'P4',priority:'Low',responseHours:48},
+{id:'8.3',type:'Feature Request',label:'New integration or channel wanted',tier:'P4',priority:'Low',responseHours:48},
+{id:'9.1',type:'Billing & Contract',label:'Invoice or payment question',tier:'P3',priority:'Medium',responseHours:24},
+{id:'9.2',type:'Billing & Contract',label:'Plan upgrade or downgrade',tier:'P3',priority:'Medium',responseHours:24},
+{id:'9.3',type:'Billing & Contract',label:'Cancellation or churn risk',tier:'P2',priority:'High',responseHours:4},
+{id:'9.4',type:'Billing & Contract',label:'Add or remove a property',tier:'P3',priority:'Medium',responseHours:24}
 ];
 const SUBTYPE_BY_ID=Object.fromEntries(TICKET_SUBTYPES.map(x=>[x.id,x]));
 const STAGES=['new','inp','wus','dft','wct','res'];
@@ -9796,6 +9858,40 @@ let ticketResolutionMeta={}; // ticketId -> CS confirmation / send-back metadata
    support agent picking the ticket up - it is how they find out it came back.
    `to` is who held the ticket when it was sent back, which is who is told. */
 let ticketSendBackAlerts={};
+/* "<ticket>@<when>" -> {ticketId, from, to, by, at}: every reassignment, kept
+   14 days, written by the server (recordTakenAlerts) - so the agent who had
+   the ticket finds out in My Alerts. */
+let ticketTakenAlerts={};
+/* {AGENT: {day, ids}} - who took which tickets from colleagues today. Written
+   only by the server; read here to say no before trying. */
+const supportTakeLog={};
+const SUPPORT_TAKE_DAILY_LIMIT=2;
+const SUPPORT_TAKE_FREE_FROM='SGU';
+function localDayKey(ms=boardNow()){return new Date(ms).toLocaleDateString('en-CA',{timeZone:'Africa/Tunis'});}
+// Whether taking this ticket now would be one take too many today. Admins are
+// never limited; tickets held by SGU, unassigned ones and your own never count.
+function takeLimitBlocks(ticketId,agentCode){
+  if(currentUserIsAdmin())return false;
+  const me=agentIdentityCode(currentUser());
+  if(!me||agentIdentityCode(agentCode)!==me)return false;
+  const from=agentIdentityCode(ticketAssignee[ticketId]||'');
+  if(!from||from===me||from===SUPPORT_TAKE_FREE_FROM)return false;
+  const entry=supportTakeLog[me];
+  const ids=entry&&entry.day===localDayKey()&&Array.isArray(entry.ids)?entry.ids:[];
+  if(ids.includes(String(ticketId)))return false;
+  return ids.length>=SUPPORT_TAKE_DAILY_LIMIT;
+}
+// Counts a take here at once, so a third one is refused before the save comes back.
+function noteLocalTake(ticketId,agentCode){
+  if(currentUserIsAdmin())return;
+  const me=agentIdentityCode(currentUser());
+  const from=agentIdentityCode(ticketAssignee[ticketId]||'');
+  if(!me||agentIdentityCode(agentCode)!==me||!from||from===me||from===SUPPORT_TAKE_FREE_FROM)return;
+  const today=localDayKey();
+  if(!supportTakeLog[me]||supportTakeLog[me].day!==today)supportTakeLog[me]={day:today,ids:[]};
+  if(!supportTakeLog[me].ids.includes(String(ticketId)))supportTakeLog[me].ids.push(String(ticketId));
+}
+function takeLimitMessage(){return`You can take ${SUPPORT_TAKE_DAILY_LIMIT} tickets a day from colleagues - tickets from ${SUPPORT_TAKE_FREE_FROM} don't count`;}
 // ticketId -> when the client's reply brought a resolved ticket back. Only
 // ever added to or moved forward (server merges it additively), and read only
 // while the ticket is open again - see reopenTicketFromClientReply.
@@ -10250,6 +10346,8 @@ async function apiSaveState(payload){
         const fields=[...new Set(refused.map(r=>String(r?.field||'')))];
         const what=fields.includes('ticketSnooze')&&fields.length===1
           ?`At most ${SNOOZE_MAX_PER_AGENT} snoozed tickets per support agent - that snooze was not saved`
+          :refused.some(r=>r?.reason==='take_limit')
+          ?takeLimitMessage()+' - that ticket stays where it was'
           :fields.includes('ticketAssignee')&&fields.length===1
           ?'Support assignment is CS-only - that change was not saved'
           :fields.includes('ticketCSOwner')&&fields.length===1
@@ -10339,8 +10437,37 @@ async function apiGetJiraIssues(keys){
   const out=await res.json().catch(()=>({issues:[]}));
   return{ok:res.ok,...out};
 }
+/* Category, subtype and priority edits carry a clock, like assignments do.
+
+   They used to travel as three plain maps that the server took whole from
+   whichever tab saved last. A tab still holding the old value - a background
+   tab, a queued save, a board that had not heard the change yet - put it
+   straight back, and a reload from the database did the same with whatever
+   Postgres had at that moment. That is how a subtype "did not save".
+
+   Rather than stamp every place that can change one of these (the card
+   pickers, Spam, bulk priority, the edit modal, spam sweeps...), the save
+   compares each ticket's three values with what this tab last had in sync and
+   stamps any ticket whose values moved. Values arriving from elsewhere (a
+   load, a live patch, the database) are folded into that baseline first, so
+   only this tab's own edits are ever stamped as new. */
+let ticketMetaTouchedAt={};
+const ticketMetaBaseline=new Map();
+function ticketMetaSig(id){return JSON.stringify([ticketCategory[id]??null,ticketSubtype[id]??null,ticketPriority[id]??null]);}
+function ticketMetaIds(){return new Set([...Object.keys(ticketCategory),...Object.keys(ticketSubtype),...Object.keys(ticketPriority),...ticketMetaBaseline.keys()]);}
+function refreshTicketMetaBaseline(){ticketMetaIds().forEach(id=>ticketMetaBaseline.set(id,ticketMetaSig(id)));}
+function stampChangedTicketMeta(){
+  const now=boardNow();
+  ticketMetaIds().forEach(id=>{
+    const sig=ticketMetaSig(id);
+    const before=ticketMetaBaseline.get(id);
+    if(before!==undefined&&before!==sig&&now>Number(ticketMetaTouchedAt[id]||0))ticketMetaTouchedAt[id]=now;
+    ticketMetaBaseline.set(id,sig);
+  });
+}
 function buildStatePayload(reason){
   const now=Date.now();
+  stampChangedTicketMeta();
   stateVersion+=1;
   const entry={ts:now,user:currentUser(),reason:reason||'state_update',version:stateVersion};
   actionHistory.push(entry);
@@ -10349,7 +10476,7 @@ function buildStatePayload(reason){
     allTickets,
     seenIds:Object.keys(seen),
     ticketState,ticketStageTouchedAt,ticketAssigneeTouchedAt,ticketAssigneeBy,ticketHasNewReply,ticketResolutionMeta,ticketArchived,ticketPriority,ticketCategory,ticketSubtype,ticketAssignee,ticketAssignmentMode,manualSupportOverride,manualCSOverride,ticketCSTouchedAt,ticketCSOwner,ticketComments,ticketClientEmail,ticketCreatedAt,ticketCreatedBy,ticketNumbers,ticketNumberCounter,ticketJira,ticketDuplicateOf,ticketHubspotId,
-    ticketSnooze,ticketSlaResetAt,ticketSendBackAlerts,ticketReopenedAt,ticketReopenRequests,wipLimits,savedViews,
+    ticketSnooze,ticketSlaResetAt,ticketSendBackAlerts,ticketReopenedAt,ticketReopenRequests,ticketMetaTouchedAt,wipLimits,savedViews,
     spamSenders:[...spamSenders],hsCache,domainCompanyCache,readMentions:[...readMentions],jiraAlerts,readJiraAlerts:[...readJiraAlerts],jiraStatusSnapshot,companyCustomProps,companyProfiles,companiesViewType,companyNetworkCache,companyFilters,coOwnerMappings,actionHistory,
     _meta:{clientSavedAt:now,clientVersion:stateVersion,clientId:LIVE_CLIENT_ID}
   };
@@ -10405,7 +10532,7 @@ function trimJiraAlerts(){if(jiraAlerts.length>400)jiraAlerts=jiraAlerts.slice(-
 function isJiraAlertRead(key){return readJiraAlerts.has(String(key||''));}
 function getJiraAlerts(user=currentUser()){return jiraAlerts.filter(a=>a.recipient===user).sort((a,b)=>(b.ts||0)-(a.ts||0));}
 function unreadJiraAlertCountForTicket(ticketId,user=currentUser()){return getJiraAlerts(user).filter(a=>a.ticketId===String(ticketId)&&!isJiraAlertRead(a.key)).length;}
-function readAllJiraAlertsForUser(user=currentUser()){getJiraAlerts(user).forEach(a=>readJiraAlerts.add(a.key));}
+function readAllJiraAlertsForUser(user=currentUser()){getJiraAlerts(user).forEach(a=>readJiraAlerts.add(a.key));if(typeof getTakenAlerts==='function')getTakenAlerts(user).forEach(a=>readJiraAlerts.add(a.key));}
 function createJiraAlert({ticketId,jiraKey,recipient,title,message,kind,status,ts}){
   const key=`${String(ticketId)}:${String(jiraKey).toUpperCase()}:${String(kind)}:${String(status||'').toLowerCase()}`;
   if(jiraAlerts.some(a=>a.key===key))return false;
@@ -10572,6 +10699,8 @@ function dbRowFieldClocks(row){
 }
 function mergeDatabaseTickets(dbTickets){
   if(!Array.isArray(dbTickets)||!dbTickets.length)return 0;
+  // An edit not saved yet gets its clock now, so the rows below cannot undo it.
+  stampChangedTicketMeta();
   const byId=new Map(allTickets.filter(t=>t&&t.id).map(t=>[String(t.id),t]));
   let changes=0;
   dbTickets.forEach(row=>{
@@ -10604,8 +10733,12 @@ function mergeDatabaseTickets(dbTickets){
     }else{
       ticketStageTouchedAt[id]=currentTouchedAt;
     }
-    if(row.priority)ticketPriority[id]=row.priority;
-    if(row.category)ticketCategory[id]=row.category;
+    // Only for a ticket nobody has edited by hand: the board's edit is what
+    // the row was written from, and the row can lag it.
+    if(!Number(ticketMetaTouchedAt[id]||0)){
+      if(row.priority)ticketPriority[id]=row.priority;
+      if(row.category)ticketCategory[id]=row.category;
+    }
     // Gated on the assignment's own clock, the same way the stage above is.
     // Unconditionally taking the DB value re-imposed whatever assignee was
     // last written to Postgres over a newer local assignment on every load.
@@ -10632,11 +10765,12 @@ function mergeDatabaseTickets(dbTickets){
     if(row.slaHoldAt&&!ticketSlaHold[id])ticketSlaHold[id]={at:new Date(row.slaHoldAt).getTime(),by:row.slaHoldBy||null};
     if(row.hubspotTicketId)ticketHubspotId[id]=row.hubspotTicketId;
     if(Array.isArray(row.comments)){
-      ticketComments[id]=row.comments.map(c=>({author:c?.user?.displayName||c?.user?.username||'SYSTEM',text:c?.comment||'',comment:c?.comment||'',tags:Array.isArray(c?.tags)?c.tags:[],ts:c?.createdAt||Date.now(),createdAt:c?.createdAt||new Date().toISOString(),isInternal:c?.isInternal!==false}));
+      ticketComments[id]=row.comments.map(c=>({author:isAutoNote({tags:c?.tags,text:c?.comment})?AUTO_NOTE_AUTHOR:(agentIdentityCode(c?.user?.username)||c?.user?.displayName||'SYSTEM'),text:c?.comment||'',comment:c?.comment||'',tags:Array.isArray(c?.tags)?c.tags:[],ts:c?.createdAt||Date.now(),createdAt:c?.createdAt||new Date().toISOString(),isInternal:c?.isInternal!==false}));
     }
     changes++;
   });
   allTickets=[...byId.values()].sort((a,b)=>new Date(b?.email?.receivedDateTime||0)-new Date(a?.email?.receivedDateTime||0));
+  refreshTicketMetaBaseline();
   return changes;
 }
 // ---------------------------------------------------------------------------
@@ -10663,7 +10797,8 @@ function liveSyncTargets(){
   return {ticketState,ticketStageTouchedAt,ticketAssigneeTouchedAt,ticketAssignee,ticketCSOwner,ticketAssignmentMode,
     manualSupportOverride,manualCSOverride,ticketCSTouchedAt,ticketPriority,ticketCategory,ticketSubtype,
     ticketJira,ticketDuplicateOf,ticketHubspotId,ticketArchived,ticketResolutionMeta,ticketHasNewReply,
-    ticketNumbers,ticketComments,ticketCreatedBy,ticketSnooze,ticketSlaResetAt,ticketSendBackAlerts,ticketReopenedAt,ticketVelmaBug,ticketSlaHold,ticketReopenRequests};
+    ticketNumbers,ticketComments,ticketCreatedBy,ticketSnooze,ticketSlaResetAt,ticketSendBackAlerts,ticketReopenedAt,ticketVelmaBug,ticketSlaHold,ticketReopenRequests,
+    ticketMetaTouchedAt,ticketTakenAlerts,supportTakeLog};
 }
 function setLiveIndicator(state,detail){
   const el=document.getElementById('live-indicator');
@@ -10704,17 +10839,37 @@ function applyBoardPatch(p){
   // overwrote the fresh choice in place - visibly reverting the card, and
   // poisoning the next save with the stale value.
   const ASSIGN_CLUSTER=['ticketAssignee','ticketAssignmentMode','manualSupportOverride'];
+  const META_CLUSTER=['ticketCategory','ticketSubtype','ticketPriority','ticketMetaTouchedAt'];
   const incomingAssignTs={};
   const incomingCsTs={};
+  const incomingMetaTs={};
   (p.changes||[]).forEach(c=>{
     if(c&&c.field==='ticketAssigneeTouchedAt')incomingAssignTs[String(c.id)]=Number(c.value||0);
     if(c&&c.field==='ticketCSTouchedAt')incomingCsTs[String(c.id)]=Number(c.value||0);
+    if(c&&c.field==='ticketMetaTouchedAt')incomingMetaTs[String(c.id)]=Number(c.value||0);
   });
+  // Anything this tab changed but has not saved yet is stamped now, so an
+  // older broadcast below cannot overwrite it.
+  stampChangedTicketMeta();
   (p.changes||[]).forEach(c=>{
     if(!c||!c.field)return;
     const map=targets[c.field];
     if(!map)return;
     const id=String(c.id);
+    // Somebody just took one of my tickets: say so now, not only in My Alerts.
+    if(c.field==='ticketTakenAlerts'&&c.value&&!(id in ticketTakenAlerts)){
+      const me=agentIdentityCode(currentUser());
+      if(me&&agentIdentityCode(c.value.from)===me&&agentIdentityCode(c.value.to)!==me){
+        const num=c.value.ticketId?ticketDisplayNumber(c.value.ticketId):'A ticket';
+        showToast(`${num} was reassigned to ${c.value.to} - see My Alerts`,'warn');
+        setTimeout(updateMentionsBadge,0);
+      }
+    }
+    // Category / subtype / priority: our own newer edit outranks an older broadcast.
+    if(META_CLUSTER.includes(c.field)){
+      const localMeta=Number(ticketMetaTouchedAt[id]||0);
+      if(localMeta>0&&Number(incomingMetaTs[id]||0)<localMeta)return;
+    }
     // The CS owner (and the flag and clock that go with it) has a clock of its
     // own: a person's choice made here and not yet saved outranks an older
     // broadcast, exactly as an assignment does.
@@ -10756,6 +10911,7 @@ function applyBoardPatch(p){
     if(JSON.stringify(map[id])===JSON.stringify(next))return;
     map[id]=next;touched++;
   });
+  refreshTicketMetaBaseline();
   if(!touched)return;
   allTickets.sort((a,b)=>new Date(b?.email?.receivedDateTime||0)-new Date(a?.email?.receivedDateTime||0));
   allTickets.forEach(t=>ensureTicketNumber(t.id));
@@ -10948,8 +11104,32 @@ async function loadState(){
   // A decision from another tab beats a pending copy here, as on the server.
   if(s.ticketReopenRequests&&typeof s.ticketReopenRequests==='object')Object.entries(s.ticketReopenRequests).forEach(([k,r])=>{const mine=ticketReopenRequests[k];if(r&&(!mine||mine.status==='pending'))ticketReopenRequests[k]=r;});
   if(s.ticketReopenedAt&&typeof s.ticketReopenedAt==='object')Object.entries(s.ticketReopenedAt).forEach(([k,v])=>{const at=Number(v||0);if(k&&at>Number(ticketReopenedAt[k]||0))ticketReopenedAt[k]=at;});
-  if(s.ticketPriority)Object.assign(ticketPriority,s.ticketPriority);
-  if(s.ticketCategory)Object.assign(ticketCategory,s.ticketCategory);if(s.ticketSubtype)Object.assign(ticketSubtype,s.ticketSubtype);
+  /* Category / subtype / priority per ticket, on their edit clock: an edit
+     made here and not yet saved stays; otherwise the server's three values
+     are taken together - including a subtype the server no longer has, which
+     a plain Object.assign could never remove. */
+  {
+    stampChangedTicketMeta();
+    const sPri=s.ticketPriority&&typeof s.ticketPriority==='object'?s.ticketPriority:{};
+    const sCat=s.ticketCategory&&typeof s.ticketCategory==='object'?s.ticketCategory:{};
+    const sSub=s.ticketSubtype&&typeof s.ticketSubtype==='object'?s.ticketSubtype:{};
+    const sTouch=s.ticketMetaTouchedAt&&typeof s.ticketMetaTouchedAt==='object'?s.ticketMetaTouchedAt:{};
+    const ids=new Set([...Object.keys(sPri),...Object.keys(sCat),...Object.keys(sSub),...Object.keys(sTouch)]);
+    ids.forEach(id=>{
+      const mine=Number(ticketMetaTouchedAt[id]||0),theirs=Number(sTouch[id]||0);
+      if(mine>theirs)return;
+      if(theirs>0){
+        ticketMetaTouchedAt[id]=theirs;
+        [[ticketPriority,sPri],[ticketCategory,sCat],[ticketSubtype,sSub]].forEach(([map,src])=>{if(src[id]===undefined||src[id]===null||src[id]==='')delete map[id];else map[id]=src[id];});
+      }else{
+        if(sPri[id])ticketPriority[id]=sPri[id];
+        if(sCat[id])ticketCategory[id]=sCat[id];
+        if(sSub[id])ticketSubtype[id]=sSub[id];
+      }
+    });
+  }
+  if(s.ticketTakenAlerts&&typeof s.ticketTakenAlerts==='object'){Object.keys(ticketTakenAlerts).forEach(k=>{if(!(k in s.ticketTakenAlerts))delete ticketTakenAlerts[k];});Object.assign(ticketTakenAlerts,s.ticketTakenAlerts);}
+  if(s.supportTakeLog&&typeof s.supportTakeLog==='object'){Object.keys(supportTakeLog).forEach(k=>delete supportTakeLog[k]);Object.assign(supportTakeLog,s.supportTakeLog);}
   mergeAssignmentFromServerState(s);
   mergeCSFromServerState(s);
   if(s.ticketComments)Object.assign(ticketComments,s.ticketComments);
@@ -11016,6 +11196,7 @@ async function loadState(){
   allTickets.forEach(t=>ensureTicketNumber(t.id));
   normalizeStoredJiraLinks();
   normalizeLegacyAssignmentModes();
+  refreshTicketMetaBaseline();
 }
 // Migrates pre-split data where a CS agent code sat in the support-assignee
 // slot. Runs at the end of every loadState, which makes it dangerous: it used
@@ -16556,6 +16737,8 @@ function applyTicketAgentSelection(id,previousAgent,selected){
      that is what this checks against. */
   const supportAgent=agentIdentityCode(selected);
   if(!supportAgent||!assignableSupportAgents().includes(supportAgent))return;
+  if(takeLimitBlocks(id,supportAgent)){showToast(takeLimitMessage(),'warn');renderBoard();return;}
+  noteLocalTake(id,supportAgent);
   if(!ticketCSOwner[id]&&!manualCSOverride[id]){
     const cs=currentUserCSAgent();
     if(cs)ticketCSOwner[id]=cs;
@@ -16671,7 +16854,7 @@ async function sendResolvedTicketBack(id){
   // would put the same send-back in the feed twice, once as a mention.
   const sentBackTo=normalizeSupportAgent(ticketAssignee[id])||'';
   if(sentBackTo)ticketSendBackAlerts[id]={at:sentBackAt,by:currentUser(),note:text,to:sentBackTo};
-  postTicketComment(id,`CS sent back from Resolved: ${text}`,[]);
+  postTicketComment(id,`Sent back from Resolved by ${currentUser()}: ${text}`,[],{auto:true});
   const saved=await saveState('resolved_sent_back_by_cs');
   renderActiveView();
   const rs=await syncTicketStatusToHubspot(id,'inp');
@@ -17481,7 +17664,7 @@ function makeCard(ticket,isNew=false){
   const inlineTags=inlineSelectedTags(id);
   const inlineTagsHtml=[...SUPPORT_AGENTS,...CS_AGENTS].filter((v,i,a)=>a.indexOf(v)===i).map(tag=>`<button class="card-inline-tag${inlineTags.includes(tag)?' selected':''}" data-inline-tag="${esc(tag)}" style="${inlineTags.includes(tag)?`background:${agentColor(tag)};`:''}">@${esc(tag)}</button>`).join('');
   const recentComments=comments.map((c,ci)=>({c,ci})).slice(-2).reverse();
-  const recentCommentsHtml=recentComments.length?recentComments.map(({c,ci})=>{const tagHtml=(c.tags||[]).map(t=>`<span class="ctag" style="background:${t===CLIENT_TAG?'var(--slate-600)':agentColor(t)}">@${esc(t)}</span>`).join('');return`<div class="card-inline-comment"><div class="card-inline-head"><span class="card-inline-author">${esc(c.author||'SYSTEM')}</span><span class="card-inline-time">${fmtTime(c.ts)}</span>${c.editedAt?'<span class="comment-edited">(edited)</span>':''}${tagHtml}${canEditNote(c)?`<button type="button" class="comment-edit-btn" data-inline-edit="${ci}">Edit</button>`:''}</div><div class="card-inline-text">${noteTextHtml(c.text||'')}</div></div>`;}).join(''):'<div class="card-inline-empty">No internal comments yet.</div>';
+  const recentCommentsHtml=recentComments.length?recentComments.map(({c,ci})=>{const tagHtml=shownNoteTags(c).map(t=>`<span class="ctag" style="background:${t===CLIENT_TAG?'var(--slate-600)':agentColor(t)}">@${esc(t)}</span>`).join('');return`<div class="card-inline-comment"><div class="card-inline-head"><span class="card-inline-author">${isAutoNote(c)?'&#128025; Inky':esc(c.author||'SYSTEM')}</span><span class="card-inline-time">${fmtTime(c.ts)}</span>${c.editedAt?'<span class="comment-edited">(edited)</span>':''}${tagHtml}${canEditNote(c)?`<button type="button" class="comment-edit-btn" data-inline-edit="${ci}">Edit</button>`:''}</div><div class="card-inline-text">${noteTextHtml(c.text||'')}</div></div>`;}).join(''):'<div class="card-inline-empty">No internal comments yet.</div>';
   const inlineSectionHtml=inlineOpen?`<div class="card-inline-thread"><div class="card-inline-comments">${recentCommentsHtml}</div><div class="card-inline-compose"><textarea class="card-inline-textarea" data-inline-text="${id}" placeholder="Add an internal note or tag a teammate...">${esc(inlineDraft)}</textarea><div class="card-inline-tags">${inlineTagsHtml}</div><div class="card-inline-actions"><button class="btn-out" data-inline-modal="${id}" style="font-size:12px;padding:3px 8px;">Full thread</button><button class="btn-primary" data-inline-post="${id}" style="font-size:12px;padding:4px 10px;">Post comment</button></div></div></div>`:'';
   const subtype=ticketSubtype[id]||'';const catOpts=CATEGORIES.map(c=>`<option value="${esc(c)}"${c===cat?' selected':''}>${esc(c)}</option>`).join('');const subOpts=TICKET_SUBTYPES.filter(x=>x.type===cat).map(x=>`<option value="${x.id}"${x.id===subtype?' selected':''}>${x.id} – ${esc(x.label)}</option>`).join('');
   // Under "Other" the sub-category is typed rather than picked - see
@@ -18584,7 +18767,10 @@ async function bulkAssign(agent){
   const all=selectionList();
   // Destination-aware, so a bulk assign to a colleague is skipped for a
   // support agent rather than sent and refused ticket by ticket.
-  const allowed=all.filter(id=>{const t=allTickets.find(x=>x.id===id);return t&&currentUserCanAssignTicketTo(t,code);});
+  // The daily take limit counts as it goes, one ticket at a time.
+  const allowed=[];let overLimit=0;
+  all.forEach(id=>{const t=allTickets.find(x=>x.id===id);if(!t||!currentUserCanAssignTicketTo(t,code))return;if(takeLimitBlocks(id,code)){overLimit++;return;}allowed.push(id);const me=agentIdentityCode(currentUser());const from=agentIdentityCode(ticketAssignee[id]||'');if(!currentUserIsAdmin()&&code===me&&from&&from!==me&&from!==SUPPORT_TAKE_FREE_FROM){const e=supportTakeLog[me]&&supportTakeLog[me].day===localDayKey()?supportTakeLog[me]:(supportTakeLog[me]={day:localDayKey(),ids:[]});if(!e.ids.includes(String(id)))e.ids.push(String(id));}});
+  if(overLimit)showToast(takeLimitMessage()+` - ${overLimit} skipped`,'warn');
   if(!allowed.length)return showToast('You cannot reassign any of the selected tickets','warn');
   const before=captureTicketState(allowed,['assignee']);
   allowed.forEach(id=>setTicketAssignee(id,code,Date.now(),'bulk'));
@@ -20127,6 +20313,8 @@ function renderEmContext(){
     // rule - a support agent may accept one that names them, not one that
     // names a colleague.
     if(!currentUserCanAssignTicketTo(ticket,agent))return showToast(assignRefusedMessage(),'warn');
+    if(takeLimitBlocks(id,agent))return showToast(takeLimitMessage(),'warn');
+    noteLocalTake(id,agent);
     const before=captureTicketState([id],['assignee']);
     setTicketAssignee(id,agent,Date.now(),source);
     // Same as the card's agent menu: a person's pick, so auto-assign keeps off it.
@@ -20217,7 +20405,7 @@ async function translateReplyDraft(){
     // The English is what the agent actually meant. Keeping it on the ticket is
     // the difference between a teammate being able to check the reply later and
     // having to run it back through a translator to find out what was promised.
-    postTicketComment(ticket.id,`Reply sent in ${trLangName(target)}. English original:\n\n${source}`,[]);
+    postTicketComment(ticket.id,`Reply sent in ${trLangName(target)} by ${currentUser()}. English original:\n\n${source}`,[],{auto:true});
     renderEmContext();
     showToast(`Draft translated to ${trLangName(target)} - read it before sending`);
   }catch(error){
@@ -20454,7 +20642,7 @@ async function emSendReply(){
        the clock on hold until they answer. */
     // The board's own record of the reply. CLIENT_TAG marks it as something the
     // client was actually told, as opposed to an internal note.
-    postTicketComment(id,`Replied to ${out.to.join(', ')||'client'} from ${out.from}:\n\n${bodyText}`,[CLIENT_TAG]);
+    postTicketComment(id,`Replied to ${out.to.join(', ')||'client'} from ${out.from}:\n\n${bodyText}`,[CLIENT_TAG],{auto:true});
     if(els.body)els.body.value='';
     if(els.cc)els.cc.value='';
     emCloseReply();
@@ -21886,14 +22074,14 @@ const cs=ticketComments[id]||[];const el=document.getElementById('com-thread');i
 // A live-sync redraw while a note is being edited must not throw the draft away.
 const editing=comEditing&&comEditing.ticketId===id?comEditing:null;
 const keepScroll=editing?el.scrollTop:null;
-el.innerHTML=cs.map((c,ci)=>{const tagHtml=(c.tags||[]).map(t=>{const bg=t===CLIENT_TAG?'var(--slate-600)':agentColor(t);return`<span class="ctag" style="background:${bg}">@${t}</span>`;}).join('');const bg=ALL_AGENTS.includes(c.author)?agentColor(c.author):'var(--slate-600)';const shown=trNotes&&typeof trNotes[ci]==='string'?trNotes[ci]:c.text;const trMark=trNotes&&typeof trNotes[ci]==='string'&&trNotes[ci]!==c.text?' tr-seg':'';
+el.innerHTML=cs.map((c,ci)=>{const tagHtml=shownNoteTags(c).map(t=>{const bg=t===CLIENT_TAG?'var(--slate-600)':agentColor(t);return`<span class="ctag" style="background:${bg}">@${t}</span>`;}).join('');const bg=ALL_AGENTS.includes(c.author)?agentColor(c.author):'var(--slate-600)';const shown=trNotes&&typeof trNotes[ci]==='string'?trNotes[ci]:c.text;const trMark=trNotes&&typeof trNotes[ci]==='string'&&trNotes[ci]!==c.text?' tr-seg':'';
   const isEditing=editing&&editing.ci===ci;
   const editedHtml=c.editedAt?`<span class="comment-edited" title="Edited ${esc(fmtTime(c.editedAt))}${c.editedBy?' by '+esc(c.editedBy):''}">(edited)</span>`:'';
   const editBtn=!isEditing&&canEditNote(c)?`<button type="button" class="comment-edit-btn" data-com-edit="${ci}">Edit</button>`:'';
   const body=isEditing
     ?`<div class="comment-edit"><textarea class="compose-textarea comment-edit-input" data-com-edit-input="${ci}">${esc(editing.draft)}</textarea><div class="comment-edit-actions"><button type="button" class="btn-out" data-com-edit-cancel="${ci}">Cancel</button><button type="button" class="btn-primary" data-com-edit-save="${ci}">Save</button></div></div>`
     :`<div class="comment-text${trMark}">${noteTextHtml(shown)}</div>`;
-  return`<div class="comment-item"><div class="comment-avatar" style="background:${bg}">${esc(c.author)}</div><div class="comment-bubble"><div class="comment-header"><span class="comment-author">${esc(c.author)}</span><span class="comment-time">${fmtTime(c.ts)}</span>${editedHtml}${editBtn}${tagHtml?`<div class="comment-tags">${tagHtml}</div>`:''}</div>${body}</div></div>`;}).join('');
+  return`<div class="comment-item${isAutoNote(c)?' comment-auto':''}">${noteAvatarHtml(c)}<div class="comment-bubble"><div class="comment-header"><span class="comment-author">${esc(noteAuthorLabel(c))}</span><span class="comment-time">${fmtTime(c.ts)}</span>${editedHtml}${editBtn}${tagHtml?`<div class="comment-tags">${tagHtml}</div>`:''}</div>${body}</div></div>`;}).join('');
 if(editing){el.scrollTop=keepScroll;const input=el.querySelector('[data-com-edit-input]');if(input&&editing.focus){editing.focus=false;input.focus();input.setSelectionRange(input.value.length,input.value.length);input.scrollIntoView({block:'nearest'});}}
 else el.scrollTop=el.scrollHeight;}
 /* Notes are plain text. Links in them are made clickable, with a copy button
@@ -21967,7 +22155,7 @@ document.getElementById('com-thread').addEventListener('keydown',ev=>{
   else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();const id=comEditing?.ticketId;comEditing=null;if(id)renderThread(id);}
 });
 function openComModal(ticket,opts){const{email,id}=ticket;comTicketId=id;comEditing=null;trResetNotesState(id);trRenderNotesBar();trLoadCachedFor(id);const clientEmail=ticketClientEmail[id];const hs=clientEmail?hsCache[clientEmail]:null;const coStr=hs?.companyName?(hs.inferredVia?'   '+hs.companyName+' ~':'   '+hs.companyName):'';const who=isQuintaSender(email.sender)&&clientEmail?`Client: ${clientEmail}`:email.sender||'';const csOwner=ticketCSOwner[id]||null;const assignee=ticketAssignee[id]||'';const agInfo=csOwner?`${assignee} · CS:${csOwner}`:assignee;document.getElementById('com-title').textContent=email.subject||'(no subject)';document.getElementById('com-subtitle').textContent=`${who}${coStr} · ${agInfo} · ${fmtDate(email.receivedDateTime)}`;document.getElementById('com-input').value='';selectedTags.clear();document.querySelectorAll('.tag-chip').forEach(c=>c.classList.remove('selected'));renderThread(id);document.getElementById('com-modal').classList.add('open');if(opts&&Number.isInteger(opts.editIndex))startNoteEdit(id,opts.editIndex);}
-function postTicketComment(ticketId,text,tags){if(!text||!ticketId)return false;if(!ticketComments[ticketId])ticketComments[ticketId]=[];const author=currentUser();const normalizedTags=[...new Set((Array.isArray(tags)?tags:[]).map(t=>t===CLIENT_TAG?CLIENT_TAG:agentIdentityCode(t)).filter(Boolean))];ticketComments[ticketId].push({author,text,tags:normalizedTags,ts:Date.now()});saveState('ticket_comment_added');renderBoard();if(comTicketId===ticketId)renderThread(ticketId);const at=normalizedTags.filter(t=>t!==CLIENT_TAG);if(at.length)showToast(`Bell alert sent to: ${at.join(', ')}`,'ok');else showToast('Comment posted','ok');return true;}
+function postTicketComment(ticketId,text,tags,opts={}){if(!text||!ticketId)return false;if(!ticketComments[ticketId])ticketComments[ticketId]=[];const author=opts.auto?AUTO_NOTE_AUTHOR:currentUser();const normalizedTags=[...new Set((Array.isArray(tags)?tags:[]).map(t=>t===CLIENT_TAG?CLIENT_TAG:agentIdentityCode(t)).filter(Boolean))];if(opts.auto)normalizedTags.push(AUTO_NOTE_TAG);ticketComments[ticketId].push({author,text,tags:normalizedTags,ts:Date.now()});saveState('ticket_comment_added');renderBoard();if(comTicketId===ticketId)renderThread(ticketId);const at=normalizedTags.filter(t=>t!==CLIENT_TAG&&t!==AUTO_NOTE_TAG);if(opts.auto){}else if(at.length)showToast(`Bell alert sent to: ${at.join(', ')}`,'ok');else showToast('Comment posted','ok');return true;}
 function addInternalComment(ticketId,text,tags){if(!postTicketComment(ticketId,text,tags))return;if(comTicketId===ticketId)renderThread(ticketId);}
 document.getElementById('com-post').addEventListener('click',()=>{const text=document.getElementById('com-input').value.trim();if(!text||!comTicketId)return;const tags=[...selectedTags];if(!postTicketComment(comTicketId,text,tags))return;document.getElementById('com-input').value='';selectedTags.clear();document.querySelectorAll('.tag-chip').forEach(c=>c.classList.remove('selected'));if(comTicketId)renderThread(comTicketId);});
 document.getElementById('com-debug-expert').addEventListener('click',async()=>{if(!comTicketId)return;const btn=document.getElementById('com-debug-expert');const ticket=allTickets.find(t=>t.id===comTicketId);if(!ticket)return;const assignee=ticketAssignee[comTicketId]||null;btn.disabled=true;btn.textContent='Analyzing';try{const ce=ticketClientEmail[comTicketId]||getClientEmail(ticket.email)||null;const hs=ce?hsCache[ce]:null;const resp=await fetch('/api/debug-expert',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({ticketId:comTicketId,email:ticket.email,assignee,companyName:hs?.companyName||null})});const out=await resp.json().catch(()=>({}));if(!resp.ok){showToast(`Debug Expert failed: ${out?.error||resp.status}`);return;}const parts=[];parts.push('Debug Expert proposed solution');if(out?.summary)parts.push(out.summary);if(Array.isArray(out?.steps)&&out.steps.length){parts.push('Recommended steps:');out.steps.slice(0,6).forEach((s,i)=>parts.push(`${i+1}. ${s}`));}if(Array.isArray(out?.articles)&&out.articles.length){parts.push('Relevant HubSpot KB articles:');out.articles.slice(0,5).forEach(a=>parts.push(`- ${a.title}${a.url?` (${a.url})`:''}`));}if(Array.isArray(out?.attachmentFindings)&&out.attachmentFindings.length){parts.push('Attachment findings:');out.attachmentFindings.slice(0,5).forEach(a=>parts.push(`- ${a}`));}const tags=assignee?[assignee]:[];addInternalComment(comTicketId,parts.join('\n'),tags);showToast(assignee?`Debug proposal posted and tagged ${assignee}`:'Debug proposal posted','ok');}catch(e){showToast(`Debug Expert error: ${String(e?.message||e)}`);}finally{btn.disabled=false;btn.textContent='Debug Expert';}});
@@ -21976,7 +22164,7 @@ document.getElementById('com-debug-expert').addEventListener('click',async()=>{i
 let notifySnapshot=null;
 function requestNotificationPermission(){if(typeof Notification==='undefined')return;if(Notification.permission==='default'){Notification.requestPermission().catch(()=>{});}}
 function showBrowserNotification(title,body){if(typeof Notification==='undefined'||Notification.permission!=='granted')return;try{new Notification(title,{body:String(body||'').slice(0,200)});}catch(_){}}
-function snapshotForNotify(s){return{ticketAssignee:{...(s.ticketAssignee||{})},ticketState:{...(s.ticketState||{})},commentCounts:Object.fromEntries(Object.entries(s.ticketComments||{}).map(([id,cs])=>[id,Array.isArray(cs)?cs.length:0])),jiraAlertKeys:new Set((Array.isArray(s.jiraAlerts)?s.jiraAlerts:[]).map(a=>a.key)),sendBackKeys:new Set(Object.entries(s.ticketSendBackAlerts||{}).map(([id,e])=>sendBackAlertKey(id,e)))};}
+function snapshotForNotify(s){return{ticketAssignee:{...(s.ticketAssignee||{})},ticketState:{...(s.ticketState||{})},commentCounts:Object.fromEntries(Object.entries(s.ticketComments||{}).map(([id,cs])=>[id,Array.isArray(cs)?cs.length:0])),jiraAlertKeys:new Set((Array.isArray(s.jiraAlerts)?s.jiraAlerts:[]).map(a=>a.key)),sendBackKeys:new Set(Object.entries(s.ticketSendBackAlerts||{}).map(([id,e])=>sendBackAlertKey(id,e))),takenKeys:new Set(Object.keys(s.ticketTakenAlerts||{}))};}
 async function checkForBrowserNotifications(){
   if(typeof Notification==='undefined'||Notification.permission!=='granted')return;
   const s=await apiGetState();
@@ -22012,11 +22200,15 @@ async function checkForBrowserNotifications(){
       if(!e||prev.sendBackKeys.has(sendBackAlertKey(id,e))||agentIdentityCode(e.to)!==me)return;
       showBrowserNotification('Sent back by '+(e.by||'CS')+': '+ticketLabel(id),e.note||'');
     });
+    Object.entries(s.ticketTakenAlerts||{}).forEach(([key,e])=>{
+      if(!e||prev.takenKeys?.has(key)||agentIdentityCode(e.from)!==me||agentIdentityCode(e.to)===me)return;
+      showBrowserNotification('Your ticket went to '+(e.to||'someone else'),ticketLabel(String(e.ticketId)));
+    });
   }
   notifySnapshot=next;
 }
 
-function getMentions(user){const me=agentIdentityCode(user);const isAdminUser=currentUserIsAdmin();const r=[];Object.entries(ticketComments).forEach(([tid,cs])=>{const t=allTickets.find(x=>x.id===tid);cs.forEach((c,ci)=>{const normalizedTags=Array.isArray(c.tags)?c.tags.map(agentIdentityCode).filter(Boolean):[];const matches=isAdminUser?normalizedTags.length>0:normalizedTags.includes(me);if(matches)r.push({ticketId:tid,ci,comment:c,ticket:t,key:`${tid}:${ci}`});});});return r.sort((a,b)=>(b.comment.ts||0)-(a.comment.ts||0));}
+function getMentions(user){const me=agentIdentityCode(user);const isAdminUser=currentUserIsAdmin();const r=[];Object.entries(ticketComments).forEach(([tid,cs])=>{const t=allTickets.find(x=>x.id===tid);cs.forEach((c,ci)=>{const normalizedTags=Array.isArray(c.tags)?c.tags.filter(t=>t!==AUTO_NOTE_TAG&&t!==CLIENT_TAG).map(agentIdentityCode).filter(Boolean):[];const matches=isAdminUser?normalizedTags.length>0:normalizedTags.includes(me);if(matches)r.push({ticketId:tid,ci,comment:c,ticket:t,key:`${tid}:${ci}`});});});return r.sort((a,b)=>(b.comment.ts||0)-(a.comment.ts||0));}
 function unreadMentionCountForTicket(ticketId,user=currentUser()){return getMentions(user).filter(m=>m.ticketId===String(ticketId)&&!readMentions.has(m.key)).length;}
 /* Tickets CS sent back from Resolved to this support agent. Read receipts
    share the Jira alerts' set: it is a set of opaque keys, and the send-back
@@ -22031,17 +22223,28 @@ function getSendBackAlerts(user=currentUser()){
     .map(([ticketId,entry])=>({ticketId:String(ticketId),entry,key:sendBackAlertKey(ticketId,entry)}))
     .sort((a,b)=>Number(b.entry.at)-Number(a.entry.at));
 }
+/* Tickets taken from this agent: every reassignment away from them, from the
+   server's record. Read receipts share the Jira alerts' set, like send-backs. */
+function getTakenAlerts(user=currentUser()){
+  const me=agentIdentityCode(user);
+  if(!me)return[];
+  return Object.entries(ticketTakenAlerts)
+    .filter(([,e])=>e&&Number(e.at)>0&&agentIdentityCode(e.from)===me&&agentIdentityCode(e.to)!==me)
+    .map(([key,e])=>({ticketId:String(e.ticketId),entry:e,key:'taken:'+key}))
+    .sort((a,b)=>Number(b.entry.at)-Number(a.entry.at));
+}
 function unreadSendBackAlertCountForTicket(ticketId,user=currentUser()){return getSendBackAlerts(user).filter(a=>a.ticketId===String(ticketId)&&!isJiraAlertRead(a.key)).length;}
 function unreadAlertCountForTicket(ticketId,user=currentUser()){return unreadMentionCountForTicket(ticketId,user)+unreadJiraAlertCountForTicket(ticketId,user)+unreadSendBackAlertCountForTicket(ticketId,user);}
 function getAlertFeed(user=currentUser()){
   const mentionFeed=getMentions(user).map(({ticketId,ci,comment,ticket,key})=>({type:'mention',ticketId,ci,comment,ticket,key,ts:Number(comment?.ts||0),isUnread:!readMentions.has(key)}));
   const jiraFeed=getJiraAlerts(user).map(alert=>({type:'jira',ticketId:alert.ticketId,ticket:allTickets.find(t=>t.id===alert.ticketId)||null,key:alert.key,alert,ts:Number(alert.ts||0),isUnread:!isJiraAlertRead(alert.key)}));
   const sendBackFeed=getSendBackAlerts(user).map(({ticketId,entry,key})=>({type:'sendback',ticketId,ticket:allTickets.find(t=>t.id===ticketId)||null,key,entry,ts:Number(entry.at||0),isUnread:!isJiraAlertRead(key)}));
-  return [...mentionFeed,...jiraFeed,...sendBackFeed].sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const takenFeed=getTakenAlerts(user).map(({ticketId,entry,key})=>({type:'taken',ticketId,ticket:allTickets.find(t=>t.id===ticketId)||null,key,entry,ts:Number(entry.at||0),isUnread:!isJiraAlertRead(key)}));
+  return [...mentionFeed,...jiraFeed,...sendBackFeed,...takenFeed].sort((a,b)=>(b.ts||0)-(a.ts||0));
 }
 function updateMentionsBadge(){const u=getAlertFeed(currentUser()).filter(x=>x.isUnread).length+dismissedPendingReopenCount();const badge=document.getElementById('mentions-badge');const btn=document.getElementById('mentions-btn');if(u>0){badge.textContent=u>99?'99+':u;badge.style.display='flex';btn.classList.add('has-mentions');}else{badge.style.display='none';btn.classList.remove('has-mentions');}}
-function markAlertFeedReadForTicket(ticketId,user=currentUser()){getMentions(user).filter(m=>m.ticketId===String(ticketId)).forEach(m=>readMentions.add(m.key));getJiraAlerts(user).filter(a=>a.ticketId===String(ticketId)).forEach(a=>readJiraAlerts.add(a.key));getSendBackAlerts(user).filter(a=>a.ticketId===String(ticketId)).forEach(a=>readJiraAlerts.add(a.key));saveReads();}
-function renderMentions(){const me=currentUser();const feed=getAlertFeed(me);const unread=feed.filter(x=>x.isUnread).length;document.getElementById('mentions-title').textContent=' My Alerts · '+me;document.getElementById('mentions-info').textContent=feed.length+' alert'+(feed.length!==1?'s':'')+' · '+(unread>0?unread+' unread':'all read');const list=document.getElementById('mentions-list');const reopenHtml=renderReopenAlertsSection();const waitingReopen=pendingReopenRequests().length;if(waitingReopen)document.getElementById('mentions-info').textContent+=' · '+waitingReopen+' re-open request'+(waitingReopen!==1?'s':'')+' waiting';if(!feed.length){list.innerHTML=reopenHtml+'<div class="mentions-empty" style="text-align:center;padding:'+(reopenHtml?'16px':'40px')+' 20px;color:var(--slate-400);"><div>No alerts yet</div></div>';wireReopenAlertsSection(list);return;}list.innerHTML=reopenHtml;wireReopenAlertsSection(list);feed.forEach(item=>{const ticket=item.ticket||allTickets.find(t=>t.id===item.ticketId)||null;const isUnread=item.isUnread;const card=document.createElement('div');card.className='mention-card'+(isUnread?' unread':'');const ttl=ticket?.email?.subject||'(deleted)';const ce=ticket?ticketClientEmail[ticket.id]:null;const hs=ce?hsCache[ce]:null;const coInfo=hs?.companyName?' · '+hs.companyName+(hs.inferredVia?' ~':''):'';const col=normalizeTicketStage(ticketState[item.ticketId]||'new');const colLabel={new:' New',inp:' In Progress',wus:' Waiting On Us',dft:' Due for test',wct:' Waiting On Contact',res:' Resolved'}[col]||' New';if(item.type==='mention'){const {comment,key}=item;const tagHtml=(comment.tags||[]).filter(t=>t!==CLIENT_TAG).map(t=>`<span class="mention-tag" style="background:${agentColor(t)}">@${t}</span>`).join('');const bg=ALL_AGENTS.includes(comment.author)?agentColor(comment.author):'var(--slate-500)';card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(comment.ts)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:${bg}">${esc(comment.author)}</span><strong>${esc(comment.author)}</strong> tagged you</div>${tagHtml?`<div class="mention-tags">${tagHtml}</div>`:''}<div class="mention-comment">${esc(comment.text)}</div><div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-key="${esc(key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">View thread </button>`:''}</div>`;card.querySelector('.btn-mention-mark')?.addEventListener('click',()=>{readMentions.add(key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readMentions.add(key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openComModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readMentions.add(key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}else if(item.type==='sendback'){const {entry,key}=item;const by=String(entry.by||'CS');card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(entry.at)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:${ALL_AGENTS.includes(by)?agentColor(by):'var(--rose-600)'}">${esc(by)}</span><strong>${esc(by)}</strong> sent this ticket back from Resolved</div>${entry.note?`<div class="mention-comment">${esc(entry.note)}</div>`:''}<div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-sendback-key="${esc(key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;card.querySelector('[data-sendback-key]')?.addEventListener('click',ev=>{ev.stopPropagation();readJiraAlerts.add(key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readJiraAlerts.add(key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openEmailModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readJiraAlerts.add(key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}else{const alert=item.alert;card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(alert.ts)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:var(--sky-500);">J</span><strong>${esc(alert.title||'Jira update')}</strong></div><div class="mention-comment">${esc(alert.message||'')}</div><div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-jira-key="${esc(alert.key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;card.querySelector('[data-jira-key]')?.addEventListener('click',()=>{readJiraAlerts.add(alert.key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readJiraAlerts.add(alert.key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openEmailModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readJiraAlerts.add(alert.key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}list.appendChild(card);});}
+function markAlertFeedReadForTicket(ticketId,user=currentUser()){getMentions(user).filter(m=>m.ticketId===String(ticketId)).forEach(m=>readMentions.add(m.key));getJiraAlerts(user).filter(a=>a.ticketId===String(ticketId)).forEach(a=>readJiraAlerts.add(a.key));getSendBackAlerts(user).filter(a=>a.ticketId===String(ticketId)).forEach(a=>readJiraAlerts.add(a.key));getTakenAlerts(user).filter(a=>a.ticketId===String(ticketId)).forEach(a=>readJiraAlerts.add(a.key));saveReads();}
+function renderMentions(){const me=currentUser();const feed=getAlertFeed(me);const unread=feed.filter(x=>x.isUnread).length;document.getElementById('mentions-title').textContent=' My Alerts · '+me;document.getElementById('mentions-info').textContent=feed.length+' alert'+(feed.length!==1?'s':'')+' · '+(unread>0?unread+' unread':'all read');const list=document.getElementById('mentions-list');const reopenHtml=renderReopenAlertsSection();const waitingReopen=pendingReopenRequests().length;if(waitingReopen)document.getElementById('mentions-info').textContent+=' · '+waitingReopen+' re-open request'+(waitingReopen!==1?'s':'')+' waiting';if(!feed.length){list.innerHTML=reopenHtml+'<div class="mentions-empty" style="text-align:center;padding:'+(reopenHtml?'16px':'40px')+' 20px;color:var(--slate-400);"><div>No alerts yet</div></div>';wireReopenAlertsSection(list);return;}list.innerHTML=reopenHtml;wireReopenAlertsSection(list);feed.forEach(item=>{const ticket=item.ticket||allTickets.find(t=>t.id===item.ticketId)||null;const isUnread=item.isUnread;const card=document.createElement('div');card.className='mention-card'+(isUnread?' unread':'');const ttl=ticket?.email?.subject||'(deleted)';const ce=ticket?ticketClientEmail[ticket.id]:null;const hs=ce?hsCache[ce]:null;const coInfo=hs?.companyName?' · '+hs.companyName+(hs.inferredVia?' ~':''):'';const col=normalizeTicketStage(ticketState[item.ticketId]||'new');const colLabel={new:' New',inp:' In Progress',wus:' Waiting On Us',dft:' Due for test',wct:' Waiting On Contact',res:' Resolved'}[col]||' New';if(item.type==='mention'){const {comment,key}=item;const tagHtml=(comment.tags||[]).filter(t=>t!==CLIENT_TAG).map(t=>`<span class="mention-tag" style="background:${agentColor(t)}">@${t}</span>`).join('');const bg=ALL_AGENTS.includes(comment.author)?agentColor(comment.author):'var(--slate-500)';card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(comment.ts)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:${bg}">${esc(comment.author)}</span><strong>${esc(comment.author)}</strong> tagged you</div>${tagHtml?`<div class="mention-tags">${tagHtml}</div>`:''}<div class="mention-comment">${esc(comment.text)}</div><div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-key="${esc(key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">View thread </button>`:''}</div>`;card.querySelector('.btn-mention-mark')?.addEventListener('click',()=>{readMentions.add(key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readMentions.add(key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openComModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readMentions.add(key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}else if(item.type==='taken'){const {entry,key}=item;const to=String(entry.to||'?');const by=String(entry.by||'');const how=by&&by!==to?`${esc(by)} moved it to <strong>${esc(to)}</strong>`:`<strong>${esc(to)}</strong> took it`;card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(entry.at)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:${ALL_AGENTS.includes(to)?agentColor(to):'var(--indigo-600)'}">${esc(to)}</span><span>Your ticket was reassigned - ${how}</span></div><div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-taken-key="${esc(key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;card.querySelector('[data-taken-key]')?.addEventListener('click',ev=>{ev.stopPropagation();readJiraAlerts.add(key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readJiraAlerts.add(key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openEmailModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readJiraAlerts.add(key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}else if(item.type==='sendback'){const {entry,key}=item;const by=String(entry.by||'CS');card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(entry.at)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:${ALL_AGENTS.includes(by)?agentColor(by):'var(--rose-600)'}">${esc(by)}</span><strong>${esc(by)}</strong> sent this ticket back from Resolved</div>${entry.note?`<div class="mention-comment">${esc(entry.note)}</div>`:''}<div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-sendback-key="${esc(key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;card.querySelector('[data-sendback-key]')?.addEventListener('click',ev=>{ev.stopPropagation();readJiraAlerts.add(key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readJiraAlerts.add(key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openEmailModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readJiraAlerts.add(key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}else{const alert=item.alert;card.innerHTML=`<div class="mention-card-top"><div><div class="mention-ticket">${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(alert.ts)}</span></div><div class="mention-from"><span class="mention-from-avatar" style="background:var(--sky-500);">J</span><strong>${esc(alert.title||'Jira update')}</strong></div><div class="mention-comment">${esc(alert.message||'')}</div><div class="mention-footer">${isUnread?`<button class="btn-mention-mark" data-jira-key="${esc(alert.key)}">Mark read</button>`:''} ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;card.querySelector('[data-jira-key]')?.addEventListener('click',()=>{readJiraAlerts.add(alert.key);saveReads();renderMentions();updateMentionsBadge();});card.querySelector('.btn-mention-view')?.addEventListener('click',()=>{readJiraAlerts.add(alert.key);saveReads();document.getElementById('mentions-modal').classList.remove('open');if(ticket)openEmailModal(ticket);updateMentionsBadge();});card.addEventListener('click',()=>{if(isUnread){readJiraAlerts.add(alert.key);saveReads();card.classList.remove('unread');updateMentionsBadge();}});}list.appendChild(card);});}
 document.getElementById('mentions-btn').addEventListener('click',()=>{requestNotificationPermission();renderMentions();document.getElementById('mentions-modal').classList.add('open');setTimeout(()=>{getMentions(currentUser()).forEach(m=>{readMentions.add(m.key);});readAllJiraAlertsForUser(currentUser());saveReads();updateMentionsBadge();},2000);});
 document.getElementById('mark-all-read').addEventListener('click',()=>{getMentions(currentUser()).forEach(m=>{readMentions.add(m.key);});readAllJiraAlertsForUser(currentUser());saveReads();renderMentions();updateMentionsBadge();});
 document.getElementById('account-btn').addEventListener('click',e=>{e.stopPropagation();document.getElementById('account-panel').classList.toggle('open');});

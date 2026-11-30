@@ -2344,6 +2344,96 @@ function revertCsFlags(nextState, currentState, ticketId) {
   });
 }
 
+function asPlainMap(value) { return (value && typeof value === 'object' && !Array.isArray(value)) ? value : {}; }
+
+// The user row a board note belongs to, by the author code the board stamped
+// on it. Automatic notes (tagged AUTO-NOTE, signed INKY) belong to nobody.
+// Falls back to the saving login only when the author is unknown. The roster
+// is cached for five minutes - one lookup per save, not one per note.
+const AUTO_NOTE_TAG = 'AUTO-NOTE';
+let noteAuthorCache = { at: 0, byCode: new Map() };
+async function noteAuthorUserId(comment, fallbackUserId) {
+  if ((comment.tags || []).includes(AUTO_NOTE_TAG) || comment.author === 'INKY') return null;
+  const code = String(comment.author || '').trim().toUpperCase();
+  if (!code) return fallbackUserId;
+  if (Date.now() - noteAuthorCache.at > 5 * 60 * 1000) {
+    try {
+      const users = await prisma.user.findMany({ select: { id: true, username: true } });
+      noteAuthorCache = { at: Date.now(), byCode: new Map(users.map(u => [String(u.username || '').trim().toUpperCase(), u.id])) };
+    } catch (_) { return fallbackUserId; }
+  }
+  return noteAuthorCache.byCode.get(code) ?? fallbackUserId;
+}
+
+/* Taking tickets from colleagues. A support agent may take at most
+   SUPPORT_TAKE_DAILY_LIMIT tickets a day that another agent was holding.
+   Tickets held by SUPPORT_TAKE_FREE_FROM (SGU, who parks the overflow) are
+   free to take, as many as anyone wants, and so are unassigned ones. Admins
+   are not limited: handing work around is their job.
+
+   Counted here, where every save passes, in a server-owned log keyed by agent
+   and Tunisia day (the server's zone); no board can write it. */
+const SUPPORT_TAKE_DAILY_LIMIT = Math.max(1, Number(process.env.SUPPORT_TAKE_DAILY_LIMIT || 2) || 2);
+const SUPPORT_TAKE_FREE_FROM = String(process.env.SUPPORT_TAKE_FREE_FROM || 'SGU').trim().toUpperCase();
+function localDayKey(ms = Date.now()) { return new Date(ms).toLocaleDateString('en-CA'); }
+
+/* Category, subtype and priority, merged per ticket on their edit clock
+   (ticketMetaTouchedAt), as assignments are on theirs. They used to be taken
+   whole from whichever tab saved last, so a tab still holding the old value
+   put it straight back. A save with a newer clock for a ticket brings all
+   three of its values (a cleared subtype included); one without keeps what is
+   stored; a value nobody has edited by hand (fresh mail classification) is
+   filled in but never used to erase. */
+function mergeTicketMetaByClock(currentState, nextState) {
+  const FIELDS = ['ticketCategory', 'ticketSubtype', 'ticketPriority'];
+  const curTouch = asPlainMap(currentState.ticketMetaTouchedAt);
+  const inTouch = asPlainMap(nextState.ticketMetaTouchedAt);
+  const merged = Object.fromEntries(FIELDS.map(f => [f, { ...asPlainMap(currentState[f]) }]));
+  const touched = { ...curTouch };
+  const ids = new Set([...Object.keys(inTouch), ...FIELDS.flatMap(f => Object.keys(asPlainMap(nextState[f])))]);
+  const empty = v => v === undefined || v === null || v === '';
+  for (const id of ids) {
+    const mine = Number(curTouch[id] || 0);
+    const theirs = Number(inTouch[id] || 0);
+    if (theirs > mine) {
+      FIELDS.forEach((f) => {
+        const v = asPlainMap(nextState[f])[id];
+        if (empty(v)) delete merged[f][id]; else merged[f][id] = v;
+      });
+      touched[id] = theirs;
+    } else if (!mine) {
+      FIELDS.forEach((f) => {
+        const v = asPlainMap(nextState[f])[id];
+        if (!empty(v)) merged[f][id] = v;
+      });
+    }
+  }
+  FIELDS.forEach((f) => { nextState[f] = merged[f]; });
+  nextState.ticketMetaTouchedAt = touched;
+}
+
+/* "Your ticket was taken": one entry per reassignment, for the agent who had
+   it. Worked out from what was stored before and after the save, so it covers
+   every way a board reassigns (the menu, Take this ticket, bulk). Kept 14 days. */
+const TAKEN_ALERT_KEEP_MS = 14 * 24 * 60 * 60 * 1000;
+function recordTakenAlerts(currentState, finalState, actor, now = Date.now()) {
+  const out = {};
+  for (const [key, entry] of Object.entries(asPlainMap(currentState.ticketTakenAlerts))) {
+    if (entry && Number(entry.at) > now - TAKEN_ALERT_KEEP_MS) out[key] = entry;
+  }
+  const before = asPlainMap(currentState.ticketAssignee);
+  const after = asPlainMap(finalState.ticketAssignee);
+  const by = asPlainMap(finalState.ticketAssigneeBy);
+  for (const [id, raw] of Object.entries(after)) {
+    const from = String(before[id] || '').trim().toUpperCase();
+    const to = String(raw || '').trim().toUpperCase();
+    if (!from || !to || from === to) continue;
+    const actorCode = String(by[id]?.by || actor?.username || '').trim().toUpperCase() || null;
+    out[`${id}@${now}`] = { ticketId: String(id), from, to, by: actorCode, at: now };
+  }
+  return out;
+}
+
 function applyRolePermissionsToStateWrite(currentState, nextState, actor) {
   const role = normalizeRole(actor?.role) || 'support';
   const username = actor?.username || '';
@@ -2400,6 +2490,29 @@ function applyRolePermissionsToStateWrite(currentState, nextState, actor) {
   {
     const currentAssignee = isMap(currentState.ticketAssignee) ? currentState.ticketAssignee : {};
     const incomingAssignee = isMap(nextState.ticketAssignee) ? nextState.ticketAssignee : {};
+    const currentAssignTouched = asPlainMap(currentState.ticketAssigneeTouchedAt);
+    const incomingAssignTouched = asPlainMap(nextState.ticketAssigneeTouchedAt);
+    const me = String(username || '').trim().toUpperCase();
+    const limited = effectiveTeam(role, username) !== 'admin';
+    const today = localDayKey();
+    const takeLog = {};
+    for (const [code, entry] of Object.entries(asPlainMap(currentState.supportTakeLog))) {
+      if (entry && entry.day === today && Array.isArray(entry.ids)) takeLog[code] = { day: today, ids: [...entry.ids] };
+    }
+    // True when this change is one take too many for today; records it otherwise.
+    const overTakeLimit = (ticketId, before, after) => {
+      if (!limited || !me || after.toUpperCase() !== me) return false;
+      const from = before.toUpperCase();
+      if (!from || from === me || from === SUPPORT_TAKE_FREE_FROM) return false;
+      // Only a change this board actually made: an older copy carried along is
+      // refused by the assignment merge anyway and is not a take.
+      if (Number(incomingAssignTouched[ticketId] || 0) <= Number(currentAssignTouched[ticketId] || 0)) return false;
+      const entry = takeLog[me] || (takeLog[me] = { day: today, ids: [] });
+      if (entry.ids.includes(String(ticketId))) return false;
+      if (entry.ids.length >= SUPPORT_TAKE_DAILY_LIMIT) return true;
+      entry.ids.push(String(ticketId));
+      return false;
+    };
     Object.keys(incomingAssignee).forEach((ticketId) => {
       const before = String(currentAssignee[ticketId] || '').trim();
       const after = String(incomingAssignee[ticketId] || '').trim();
@@ -2408,7 +2521,9 @@ function applyRolePermissionsToStateWrite(currentState, nextState, actor) {
       // support agent taking a ticket for themselves is allowed and handing
       // one to somebody else is not - so it is the destination that decides,
       // and one save can legitimately contain both.
-      if (canAssignSupportAgentTo(role, username, after)) return;
+      const allowed = canAssignSupportAgentTo(role, username, after);
+      const overLimit = allowed && overTakeLimit(ticketId, before, after);
+      if (allowed && !overLimit) return;
       incomingAssignee[ticketId] = currentAssignee[ticketId];
       // manualSupportOverride and ticketAssignmentMode describe the assignment
       // and are merged on its clock, so a refused reassignment must not leave
@@ -2421,8 +2536,14 @@ function applyRolePermissionsToStateWrite(currentState, nextState, actor) {
         if (Object.prototype.hasOwnProperty.call(current, ticketId)) incoming[ticketId] = current[ticketId];
         else delete incoming[ticketId];
       });
-      refused.push({ field: 'ticketAssignee', id: ticketId, claims: [after] });
+      // The clock goes back too, or the refused take would still outrank the
+      // stored assignment in the merge that follows.
+      if (Object.prototype.hasOwnProperty.call(currentAssignTouched, ticketId)) incomingAssignTouched[ticketId] = currentAssignTouched[ticketId];
+      refused.push(overLimit
+        ? { field: 'ticketAssignee', id: ticketId, claims: [after], reason: 'take_limit', limit: SUPPORT_TAKE_DAILY_LIMIT, freeFrom: SUPPORT_TAKE_FREE_FROM }
+        : { field: 'ticketAssignee', id: ticketId, claims: [after] });
     });
+    nextState.supportTakeLog = takeLog;
   }
 
   /* Re-pointing a ticket at a different CS is an admin decision.
@@ -2570,6 +2691,8 @@ async function safeWriteState(state, actor = null) {
   // Before any merging, so a refused field is merged from the current state
   // like any other value this save did not touch.
   const refusedChanges = actor ? applyRolePermissionsToStateWrite(currentState, nextState, actor) : [];
+  // The take log is the server's own record; nothing a board sends replaces it.
+  if (!actor) nextState.supportTakeLog = asPlainMap(currentState.supportTakeLog);
   const currentMeta = currentState._meta || {};
   const incomingMeta = nextState._meta || {};
   const incomingVersion = Number(incomingMeta.clientVersion || 0);
@@ -2809,6 +2932,8 @@ async function safeWriteState(state, actor = null) {
     return out;
   })();
 
+  mergeTicketMetaByClock(currentState, nextState);
+
   // Every ticket stays in the saved board, resolved or not. Resolved tickets
   // used to be cut from it once CS confirmed them or 72 hours had passed; the
   // board only hides those (isResolvedTicketHidden in index.html), and "My
@@ -2829,10 +2954,17 @@ async function safeWriteState(state, actor = null) {
   // A stale snapshot (e.g. from a lagging tab) must not blindly overwrite
   // fields it didn't correctly merge - keep the current state as the base and
   // only layer in the fields we've safely reconciled above by id/timestamp.
-  const reconciledFields = ['ticketState', 'ticketStageTouchedAt', 'ticketAssigneeTouchedAt', 'ticketNumbers', 'ticketNumberCounter', 'allTickets', 'seenIds', 'ticketAssignee', 'ticketCSOwner', 'ticketAssignmentMode', 'manualSupportOverride', 'manualCSOverride', 'ticketCSTouchedAt', 'ticketResolutionMeta', 'ticketArchived', 'ticketSendBackAlerts', 'ticketReopenedAt', 'ticketReopenRequests', 'ticketCreatedBy', 'ticketJira', 'ticketHubspotId', 'ticketDuplicateOf', 'ticketVelmaBug', 'ticketSlaResetAt'];
+  const reconciledFields = ['ticketState', 'ticketStageTouchedAt', 'ticketAssigneeTouchedAt', 'ticketNumbers', 'ticketNumberCounter', 'allTickets', 'seenIds', 'ticketAssignee', 'ticketCSOwner', 'ticketAssignmentMode', 'manualSupportOverride', 'manualCSOverride', 'ticketCSTouchedAt', 'ticketResolutionMeta', 'ticketArchived', 'ticketSendBackAlerts', 'ticketReopenedAt', 'ticketReopenRequests', 'ticketCreatedBy', 'ticketJira', 'ticketHubspotId', 'ticketDuplicateOf', 'ticketVelmaBug', 'ticketSlaResetAt',
+    // Merged per ticket on their edit clock (mergeTicketMetaByClock), so a
+    // stale save's genuine newer edit still lands and its old values do not.
+    'ticketCategory', 'ticketSubtype', 'ticketPriority', 'ticketMetaTouchedAt',
+    // Server-owned (applyRolePermissionsToStateWrite keeps it).
+    'supportTakeLog'];
   const finalState = isStale
     ? { ...currentState, ...Object.fromEntries(reconciledFields.map(key => [key, nextState[key]])), _meta: enrichedMeta }
     : { ...nextState, _meta: enrichedMeta };
+  // Every reassignment this save made tells the agent who lost the ticket.
+  finalState.ticketTakenAlerts = recordTakenAlerts(currentState, finalState, actor, now);
 
   fs.mkdirSync(path.dirname(DATA_PATH), { recursive: true });
   fs.writeFileSync(DATA_PATH, JSON.stringify(finalState, null, 2), 'utf8');
@@ -2989,8 +3121,12 @@ async function hydrateStateFromDatabase(baseState = {}) {
     } else {
       state.ticketStageTouchedAt[externalId] = currentTouchedAt;
     }
-    if (ticket.priority) state.ticketPriority[externalId] = ticket.priority;
-    if (ticket.category) state.ticketCategory[externalId] = ticket.category;
+    // Only for a ticket nobody has edited by hand: the row is written from the
+    // board, and can lag an edit (see mergeTicketMetaByClock).
+    if (!Number(asPlainMap(state.ticketMetaTouchedAt)[externalId] || 0)) {
+      if (ticket.priority) state.ticketPriority[externalId] = ticket.priority;
+      if (ticket.category) state.ticketCategory[externalId] = ticket.category;
+    }
     // Same idea as the stage gate a few lines up, but on the assignment's own
     // clock rather than the row's - see the note where lastAssignChangeAt is
     // built for why dbTouchedAt is the wrong question to ask here.
@@ -4121,7 +4257,7 @@ async function upsertBoardTicketsToDatabase(state, req) {  if (!state || typeof 
     // - matching on text would file the edit as a second note.
     const existingCommentsByTs = new Map((existingTicket?.comments || []).map(c => [new Date(c.createdAt).getTime(), c]));
     const boardComments = comments
-      .map(c => ({ text: String(c?.text || c?.comment || '').trim(), ts: c?.ts || c?.createdAt, edited: !!c?.editedAt, tags: Array.isArray(c?.tags) ? c.tags.map(t => String(t)).filter(Boolean) : [] }))
+      .map(c => ({ text: String(c?.text || c?.comment || '').trim(), ts: c?.ts || c?.createdAt, edited: !!c?.editedAt, author: String(c?.author || '').trim().toUpperCase(), tags: Array.isArray(c?.tags) ? c.tags.map(t => String(t)).filter(Boolean) : [] }))
       .filter(c => c.text);
     const editedComments = [];
     const newComments = [];
@@ -4274,7 +4410,11 @@ async function upsertBoardTicketsToDatabase(state, req) {  if (!state || typeof 
       await prisma.ticketComment.create({
         data: {
           ticketId: ticket.id,
-          userId: req?.session?.userId || null,
+          // The note's author, not whoever's save happened to carry it: any
+          // open board can flush a colleague's note, and filing it under that
+          // login is how notes ended up signed by a CS agent who never wrote
+          // them. The board's own automatic notes belong to nobody (Inky).
+          userId: await noteAuthorUserId(comment, req?.session?.userId || null),
           comment: comment.text,
           isInternal: true,
           tags: comment.tags,
@@ -10123,6 +10263,8 @@ async function mcpUpdateTicket(apiUser, id, fields) {
       entries.push({ field: 'ticketCSTouchedAt', id: key, value: now });
     }
     if (data.priority !== undefined && updated.priority !== existingTicket.priority) entries.push({ field: 'ticketPriority', id: key, value: updated.priority });
+    // Stamped like a board edit, so a tab holding the old priority cannot put it back.
+    if (data.priority !== undefined && updated.priority !== existingTicket.priority) entries.push({ field: 'ticketMetaTouchedAt', id: key, value: Date.now() });
     if (entries.length) writeServerFieldsIntoState(entries);
   }
 
@@ -11252,7 +11394,14 @@ const LIVE_SYNC_FIELDS = [
   'ticketReopenedAt',
   // The "could be re-opened" prompt has to appear on every board that can see
   // the ticket, and leave all of them once one person has answered it.
-  'ticketReopenRequests'
+  'ticketReopenRequests',
+  // The clock behind category/subtype/priority, so every board applies an edit
+  // and ignores an older copy (see mergeTicketMetaByClock).
+  'ticketMetaTouchedAt',
+  // "Your ticket was taken" reaches the agent who lost it right away.
+  'ticketTakenAlerts',
+  // Each agent's takes today, so a board can say no before trying.
+  'supportTakeLog'
 ];
 
 function sseFrame(rev, type, data) {

@@ -1,6 +1,17 @@
 {
   "patches": [
     {
+      "date": "2026-11-30",
+      "title": "Fair Share",
+      "notes": [
+        { "type": "new", "text": "When one of your tickets is reassigned to someone else, you get told right away and it shows up in My Alerts with who has it now." },
+        { "type": "new", "text": "You can take up to 2 tickets a day from colleagues. Tickets sitting with SGU don't count, so take as many of those as you like. Admins aren't limited." },
+        { "type": "new", "text": "More ticket types and subtypes to pick from, including three new types: Training & How-to, Feature Request and Billing & Contract, plus new options like Seasonal refresh, Widget look & feel and Rates or availability mismatch." },
+        { "type": "improved", "text": "Notes the board writes by itself are now signed by Inky, the board's octopus scribe, instead of showing a colleague's name. Your own notes always show your name." },
+        { "type": "fixed", "text": "Changing a ticket's type, subtype or priority now sticks. An older open tab can no longer quietly put the old value back." }
+      ]
+    },
+    {
       "date": "2026-11-23",
       "title": "Quiet Corners",
       "notes": [
