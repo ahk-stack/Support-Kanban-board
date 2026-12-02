@@ -1,10 +1,40 @@
 {
   "patches": [
     {
+      "date": "2026-12-02",
+      "title": "Better Together",
+      "notes": [
+        { "type": "fixed", "text": "On the Audit Log's By agent view, picking an agent now filters both the Support and the CS lists to the tickets that agent holds or changed." },
+        { "type": "fixed", "text": "Notes posted by Jira keep showing as Jira after a reload, instead of under a colleague's name." },
+        { "type": "maintenance", "text": "Behind-the-scenes work bringing two versions of the board together." }
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "title": "Fair Share",
+      "notes": [
+        { "type": "new", "text": "When one of your tickets is reassigned to someone else, you get told right away and it shows up in My Alerts with who has it now." },
+        { "type": "new", "text": "You can take up to 2 tickets a day from each colleague. Tickets sitting with SGU are unlimited, so take as many of those as you like, and SGU can take from anyone. Admins aren't limited." },
+        { "type": "new", "text": "More ticket types and subtypes to pick from, including three new types: Training & How-to, Feature Request and Billing & Contract, plus new options like Seasonal refresh, Widget look & feel and Rates or availability mismatch." },
+        { "type": "improved", "text": "Notes the board writes by itself are now signed by Inky, the board's octopus scribe, instead of showing a colleague's name. Your own notes always show your name." },
+        { "type": "fixed", "text": "Changing a ticket's type, subtype or priority now sticks. An older open tab can no longer quietly put the old value back." }
+      ]
+    },
+    {
       "date": "2026-11-24",
       "title": "Around the Clock",
       "notes": [
         { "type": "improved", "text": "New tickets are no longer given automatically to a support agent who is more than 8 hours away from the client, so clients don't wait a night for each reply. The client's time zone comes from their company in HubSpot; when it isn't known, nothing changes. You can still assign anyone by hand." }
+      ]
+    },
+    {
+      "date": "2026-11-23",
+      "title": "Quiet Corners",
+      "notes": [
+        { "type": "fixed", "text": "On the Audit Log, picking an agent now filters every section: the CS and Support lists only show tickets that agent holds or changed, and their own changes are highlighted." },
+        { "type": "improved", "text": "The Audit Log is easier on the eye: an agent picker, a Support/CS switch, summary tiles, agents folded to one line until you open them, and quiet agents hidden unless you ask for them. Your choices are remembered." },
+        { "type": "new", "text": "Re-open pop-ups have an X and fade away after 10 seconds (hover to keep one). Closing one never decides anything: it waits in My Alerts with the same buttons until someone re-opens it or keeps it closed." },
+        { "type": "new", "text": "My Alerts has an Alerts history listing the re-open requests already handled, who handled them and how." }
       ]
     },
     {

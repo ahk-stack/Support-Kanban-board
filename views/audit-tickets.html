@@ -804,9 +804,19 @@
       try {
         const data = await api(`/api/audit/agent-activity?days=${encodeURIComponent(days)}${F.sync ? '&includeSync=1' : ''}`);
         const q = F.q.toLowerCase();
+        // Picking an agent narrows EVERY section, not just their own card: the
+        // other team's cards keep the tickets that agent holds (either side) or
+        // changed. Matching only on the card's code left the CS section empty
+        // for a support agent, and vice versa.
+        const picked = String(F.agent || '').toUpperCase();
+        const changedBy = (c) => !!picked && (String(c.actor || '').toUpperCase() === picked || String(c.accountCode || '').toUpperCase() === picked);
+        const involves = (t) => t.assignedAgent === picked || t.csAgent === picked || (t.changes || []).some(changedBy);
         const section = (title, list, cs) => {
-          const rows = list.filter((a) => (!F.agent || a.code === F.agent)
-            && (!q || a.code.toLowerCase().includes(q) || a.tickets.some((t) => String(t.subject).toLowerCase().includes(q) || String(t.number || '') === q.replace('#', ''))));
+          const rows = list.map((a) => (!picked || a.code === picked) ? a : { ...a, tickets: a.tickets.filter(involves) })
+            .map((a) => (picked && a.code !== picked) ? { ...a, ticketCount: a.tickets.length, eventCount: a.tickets.reduce((n, t) => n + (t.eventCount || 0), 0) } : a)
+            .filter((a) => (!picked || a.code === picked || a.tickets.length)
+              && (!q || a.code.toLowerCase().includes(q) || a.tickets.some((t) => String(t.subject).toLowerCase().includes(q) || String(t.number || '') === q.replace('#', ''))))
+            .sort((x, y) => (y.code === picked) - (x.code === picked));
           if (!rows.length) return '';
           return `<div class="section-title">${esc(title)}</div><div class="agents">${rows.map((a) => {
             const none = a.code.startsWith('(');
