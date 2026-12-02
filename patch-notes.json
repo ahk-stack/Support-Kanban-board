@@ -1,6 +1,15 @@
 {
   "patches": [
     {
+      "date": "2026-12-02",
+      "title": "Better Together",
+      "notes": [
+        { "type": "fixed", "text": "On the Audit Log's By agent view, picking an agent now filters both the Support and the CS lists to the tickets that agent holds or changed." },
+        { "type": "fixed", "text": "Notes posted by Jira keep showing as Jira after a reload, instead of under a colleague's name." },
+        { "type": "maintenance", "text": "Behind-the-scenes work bringing two versions of the board together." }
+      ]
+    },
+    {
       "date": "2026-11-30",
       "title": "Fair Share",
       "notes": [
@@ -12,6 +21,13 @@
       ]
     },
     {
+      "date": "2026-11-24",
+      "title": "Around the Clock",
+      "notes": [
+        { "type": "improved", "text": "New tickets are no longer given automatically to a support agent who is more than 8 hours away from the client, so clients don't wait a night for each reply. The client's time zone comes from their company in HubSpot; when it isn't known, nothing changes. You can still assign anyone by hand." }
+      ]
+    },
+    {
       "date": "2026-11-23",
       "title": "Quiet Corners",
       "notes": [
@@ -19,6 +35,34 @@
         { "type": "improved", "text": "The Audit Log is easier on the eye: an agent picker, a Support/CS switch, summary tiles, agents folded to one line until you open them, and quiet agents hidden unless you ask for them. Your choices are remembered." },
         { "type": "new", "text": "Re-open pop-ups have an X and fade away after 10 seconds (hover to keep one). Closing one never decides anything: it waits in My Alerts with the same buttons until someone re-opens it or keeps it closed." },
         { "type": "new", "text": "My Alerts has an Alerts history listing the re-open requests already handled, who handled them and how." }
+      ]
+    },
+    {
+      "date": "2026-11-20",
+      "title": "Jira Spotlight",
+      "notes": [
+        { "type": "improved", "text": "The Jira Tickets entry in the menu now has the Jira logo, so it is easy to spot." }
+      ]
+    },
+    {
+      "date": "2026-11-19",
+      "title": "Jira Tracker",
+      "notes": [
+        { "type": "new", "text": "A new Jira Tickets page lists the Jira tickets the support team raised, with a coloured badge showing who opened each one, its status, age and Jira SLA. Support agents see the tickets they opened; admins see everyone's." },
+        { "type": "new", "text": "The KPI page has a \"Jira tickets raised by Support\" section: tickets opened and resolved in the period, the open queue, resolve time and Jira SLA breaches, per person." },
+        { "type": "improved", "text": "Jira tickets raised from the shared Helpdesk account without picking who opened them still show up on the Jira Tickets page, marked Unattributed, so none slip through." },
+        { "type": "new", "text": "Jira Tickets has status buttons (To-Do, Planned, Pending, ...) and a \"created\" period filter, with counts that follow your other filters." },
+        { "type": "new", "text": "Each open Jira ticket shows the dev ticket it is linked to, with its status and the sprint it is planned in, or a warning when it is not planned in any sprint." }
+      ]
+    },
+    {
+      "date": "2026-11-17",
+      "title": "Jira Catch-Up",
+      "notes": [
+        { "type": "fixed", "text": "Jira details show up on every linked ticket again. Once more than 50 tickets had a Jira link, the rest showed \"Jira did not return this issue\" instead of their status." },
+        { "type": "improved", "text": "When Jira is slow, the board quietly retries and looks up each missing ticket on its own. Details already on a card stay put, and you only see a message if Jira stays silent for over a minute or the issue really can't be found." },
+        { "type": "maintenance", "text": "Behind-the-scenes accounts used by automations no longer show up in the agent lists or get tickets." },
+        { "type": "improved", "text": "Resolving a ticket with no CS closes it straight away, instead of waiting for a CS to confirm it. You can still find it under My resolved." }
       ]
     },
     {
