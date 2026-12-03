@@ -2493,6 +2493,50 @@ function mergeTicketMetaByClock(currentState, nextState) {
    it. Worked out from what was stored before and after the save, so it covers
    every way a board reassigns (the menu, Take this ticket, bulk). Kept 14 days. */
 const TAKEN_ALERT_KEEP_MS = 14 * 24 * 60 * 60 * 1000;
+/* Inky's shared bits of board state.
+
+   noteKudos: {noteKey: {GIVER: thankedAt}} - a thank-you on a note. Only ever
+   added to, and only by the person giving it, so a tab that has not heard
+   about a thank-you cannot erase it and nobody can thank in someone else's
+   name. Kept for 400 days (the recap and the monthly team player read it).
+
+   agentFocus: {AGENT: {until, at}} - Focus mode, when auto-assign skips them.
+   The newest change per agent wins; an agent sets only their own (an admin
+   may end anyone's). */
+const KUDOS_KEEP_MS = 400 * 24 * 60 * 60 * 1000;
+function mergeInkyState(currentState, nextState, actor, now = Date.now()) {
+  const actorCode = actor ? String(actor.username || '').trim().toUpperCase() : '';
+  const actorIsAdmin = !!actor && isAdminRole(normalizeRole(actor.role));
+  const kudos = {};
+  for (const [key, givers] of Object.entries(asPlainMap(currentState.noteKudos))) {
+    const kept = Object.fromEntries(Object.entries(asPlainMap(givers)).filter(([, at]) => Number(at) > now - KUDOS_KEEP_MS));
+    if (Object.keys(kept).length) kudos[key] = kept;
+  }
+  for (const [key, givers] of Object.entries(asPlainMap(nextState.noteKudos))) {
+    for (const [giver, at] of Object.entries(asPlainMap(givers))) {
+      const code = String(giver || '').trim().toUpperCase();
+      const ts = Number(at) || 0;
+      if (!code || ts <= 0 || ts > now + 60000) continue;
+      if (kudos[key]?.[code]) continue;
+      if (actor && code !== actorCode) continue;
+      // A note's author cannot thank themselves (the key ends in the author).
+      if (String(key).split('|').pop().toUpperCase() === code) continue;
+      (kudos[key] ||= {})[code] = ts;
+    }
+  }
+  const focus = { ...asPlainMap(currentState.agentFocus) };
+  for (const [agent, entry] of Object.entries(asPlainMap(nextState.agentFocus))) {
+    const code = String(agent || '').trim().toUpperCase();
+    if (!code || !entry || typeof entry !== 'object') continue;
+    if (Number(entry.at || 0) <= Number(focus[code]?.at || 0)) continue;
+    if (actor && !actorIsAdmin && code !== actorCode) continue;
+    focus[code] = { until: Math.max(0, Number(entry.until) || 0), at: Number(entry.at) || now };
+  }
+  // A focus that ended over a day ago is just noise.
+  for (const [code, entry] of Object.entries(focus)) if (Number(entry?.until || 0) < now - 86400000 && Number(entry?.at || 0) < now - 86400000) delete focus[code];
+  nextState.noteKudos = kudos;
+  nextState.agentFocus = focus;
+}
 function recordTakenAlerts(currentState, finalState, actor, now = Date.now()) {
   const out = {};
   for (const [key, entry] of Object.entries(asPlainMap(currentState.ticketTakenAlerts))) {
@@ -3126,6 +3170,7 @@ async function safeWriteState(state, actor = null) {
   if (!isStale) dedupeJiraSystemNotes(nextState.ticketComments);
 
   mergeTicketMetaByClock(currentState, nextState);
+  mergeInkyState(currentState, nextState, actor);
 
   // Every ticket stays in the saved board, resolved or not. Resolved tickets
   // used to be cut from it once CS confirmed them or 72 hours had passed; the
@@ -3154,7 +3199,9 @@ async function safeWriteState(state, actor = null) {
     // Server-owned (applyRolePermissionsToStateWrite keeps it).
     'supportTakeLog',
     // My Alerts, unioned above.
-    'alertReads', 'jiraAlerts', 'readMentions', 'readJiraAlerts'];
+    'alertReads', 'jiraAlerts', 'readMentions', 'readJiraAlerts',
+    // Inky: thank-yous and Focus mode (mergeInkyState).
+    'noteKudos', 'agentFocus'];
   const finalState = isStale
     ? { ...currentState, ...Object.fromEntries(reconciledFields.map(key => [key, nextState[key]])), _meta: enrichedMeta }
     : { ...nextState, _meta: enrichedMeta };
@@ -7359,6 +7406,115 @@ app.get('/profile', requireAuth, (req, res) => {
   res.type('html').sendFile(path.join(VIEWS_DIR, 'profile.html'));
 });
 
+app.get('/recap', requireAuth, (req, res) => {
+  res.type('html').sendFile(path.join(VIEWS_DIR, 'recap.html'));
+});
+/* Inky's weekly recap: one week (Monday to Sunday, board time) in numbers,
+   with the week's best moments and a few lines of commentary. Team totals are
+   for everyone; who resolved what is admin-only, the same rule as the KPI
+   dashboard - anyone else gets their own figures next to the team's. */
+app.get('/api/inky/weekly-recap', requireAuth, async (req, res) => {
+  try {
+    const me = actorAgentCode(req);
+    const myTeam = actorTeam(req);
+    const admin = myTeam === 'admin';
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(req.query.week || ''));
+    const start = match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : new Date();
+    if (Number.isNaN(start.getTime())) return res.status(400).json({ error: 'invalid_week' });
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    // No week asked for: the last full week.
+    if (!match) start.setDate(start.getDate() - 7);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7);
+    const prevStart = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7);
+    const inWeek = (d, a = start, b = end) => { if (!d) return false; const t = new Date(d); return t >= a && t < b; };
+
+    const rows = await prisma.ticket.findMany({
+      where: { AND: [KPI_NOT_SPAM_WHERE, { OR: [{ createdAt: { gte: prevStart, lt: end } }, { resolvedAt: { gte: prevStart, lt: end } }] }] },
+      select: KPI_TICKET_SELECT
+    });
+    const work = rows.filter(t => !t.duplicateOfExternalId);
+    const isRes = t => normalizeDbStatusForBoard(t.status) === 'res';
+    const created = work.filter(t => inWeek(t.createdAt));
+    const resolved = work.filter(t => isRes(t) && inWeek(t.resolvedAt));
+    const prevCreated = work.filter(t => inWeek(t.createdAt, prevStart, start)).length;
+    const prevResolved = work.filter(t => isRes(t) && inWeek(t.resolvedAt, prevStart, start)).length;
+    let slaMet = 0, slaBreached = 0;
+    for (const t of resolved) {
+      const state = ticketSlaSnapshot(t).state;
+      if (state === 'met') slaMet++; else if (state === 'breached') slaBreached++;
+    }
+    const slaPct = slaMet + slaBreached ? Math.round((slaMet / (slaMet + slaBreached)) * 100) : null;
+    const describe = t => ({ number: ticketNumberOf(t), subject: t.subject || '(no subject)', company: t.companyName || null, agent: t.assignedAgent || null });
+
+    // Best moments.
+    const fastest = resolved
+      .map(t => ({ t, ms: new Date(t.resolvedAt) - new Date(t.createdAt) }))
+      .filter(x => x.ms >= 2 * 60000)
+      .sort((a, b) => a.ms - b.ms)[0] || null;
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const perDay = days.map(() => 0);
+    created.forEach(t => { perDay[(new Date(t.createdAt).getDay() + 6) % 7]++; });
+    const busiest = perDay.indexOf(Math.max(...perDay));
+    const countBy = (list, key) => {
+      const map = new Map();
+      list.forEach(t => { const k = key(t); if (k) map.set(k, (map.get(k) || 0) + 1); });
+      return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, count]) => ({ name, count }));
+    };
+    const topCompanies = countBy(created, t => t.companyName);
+    const topCategories = countBy(created, t => t.category && t.category !== 'Other' ? t.category : null);
+
+    // From the board's own state: re-opens and thank-yous.
+    const state = safeReadState();
+    const reopens = Object.values(asPlainMap(state.ticketReopenedAt)).filter(at => inWeek(Number(at))).length;
+    const thanks = {};
+    let thanksTotal = 0;
+    for (const [key, givers] of Object.entries(asPlainMap(state.noteKudos))) {
+      const author = String(key).split('|').pop().toUpperCase();
+      for (const at of Object.values(asPlainMap(givers))) {
+        if (!inWeek(Number(at))) continue;
+        thanksTotal++;
+        thanks[author] = (thanks[author] || 0) + 1;
+      }
+    }
+    const topThanked = Object.entries(thanks).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([agent, count]) => ({ agent, count }));
+
+    // Who resolved what: admin only. Everyone else gets their own line.
+    const mineFilter = t => myTeam === 'cs' ? String(t.csAgent || '').toUpperCase() === me : String(t.assignedAgent || '').toUpperCase() === me;
+    const byAgent = admin ? countBy(resolved, t => t.assignedAgent ? String(t.assignedAgent).toUpperCase() : null).map(r => ({ agent: r.name, resolved: r.count })) : null;
+    const mine = admin ? null : { resolved: resolved.filter(mineFilter).length, created: created.filter(mineFilter).length, thanks: thanks[me] || 0 };
+
+    // Inky's commentary: plain rules over the numbers above.
+    const say = [];
+    const delta = (now, before) => before ? Math.round(((now - before) / before) * 100) : null;
+    const dRes = delta(resolved.length, prevResolved);
+    const dIn = delta(created.length, prevCreated);
+    if (resolved.length >= created.length && created.length) say.push(`The team closed ${resolved.length} tickets against ${created.length} coming in, so the queue got shorter this week.`);
+    else if (created.length) say.push(`${created.length} tickets came in and ${resolved.length} were closed, so a few are carrying into next week.`);
+    if (dIn !== null && Math.abs(dIn) >= 15) say.push(dIn > 0 ? `It was a busier week than the last one: ${dIn}% more tickets arrived.` : `A calmer week: ${Math.abs(dIn)}% fewer tickets arrived than the week before.`);
+    if (dRes !== null && dRes >= 15) say.push(`Resolutions were up ${dRes}% on last week.`);
+    if (slaPct !== null) say.push(slaPct >= 90 ? `${slaPct}% of resolved tickets were inside their SLA. Excellent work.` : slaPct >= 75 ? `${slaPct}% of resolved tickets were inside their SLA. Solid, with a bit of room to grow.` : `Only ${slaPct}% of resolved tickets were inside their SLA. Inky will keep warning earlier.`);
+    if (perDay[busiest] > 0) say.push(`${days[busiest]} was the busiest day, with ${perDay[busiest]} new tickets.`);
+    if (topCategories[0]) say.push(`Most common topic: ${topCategories[0].name} (${topCategories[0].count}).`);
+    if (thanksTotal) say.push(`${thanksTotal} thank-you${thanksTotal === 1 ? '' : 's'} went round the team.`);
+    if (!created.length && !resolved.length) say.push('A very quiet week. Inky had time to polish all eight arms.');
+
+    return res.json({
+      ok: true,
+      week: { start: start.toISOString(), end: end.toISOString(), label: `${start.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} - ${new Date(end - 1).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` },
+      viewer: { code: me, team: myTeam, admin },
+      totals: { created: created.length, resolved: resolved.length, prevCreated, prevResolved, slaMet, slaBreached, slaPct, reopens, thanks: thanksTotal },
+      perDay: days.map((day, i) => ({ day, created: perDay[i] })),
+      topCompanies, topCategories, topThanked, byAgent, mine,
+      fastest: fastest ? { ...describe(fastest.t), minutes: Math.round(fastest.ms / 60000) } : null,
+      commentary: say
+    });
+  } catch (error) {
+    console.error('Weekly recap failed:', error);
+    return res.status(500).json({ error: 'weekly_recap_failed' });
+  }
+});
+
 app.get('/api/admin/users', requireAdmin, async (req, res) => {
   const users = await prisma.user.findMany({ orderBy: { createdAt: 'desc' } });
   res.json({ users: users.map(sanitizeUser) });
@@ -8464,7 +8620,22 @@ app.get('/api/tickets/my-resolved', requireAuth, async (req, res) => {
     const resolved = scopedTickets.filter(t => normalizeDbStatusForBoard(t.status) === 'res');
     const externalIds = resolved.filter(t => t.externalId).map(t => String(t.externalId));
     const credits = creditsInRange.reduce((sum, c) => sum + c.count, 0);
-    return res.json({ ok: true, scope: myTeam, total: resolved.length + credits, credits, externalIds, ...kpiSnapshotInfo(snapshot) });
+    // Enough of each ticket for the board to list one it no longer holds: the
+    // KPI counts every resolved row, the board only what its state still has.
+    const rows = resolved.map(t => ({
+      externalId: t.externalId ? String(t.externalId) : null,
+      number: ticketNumberOf(t),
+      subject: t.subject || '(no subject)',
+      company: t.companyName || null,
+      sender: t.senderEmail || null,
+      agent: t.assignedAgent || null,
+      csAgent: t.csAgent || null,
+      priority: t.priority || null,
+      category: t.category || null,
+      resolvedAt: t.resolvedAt || null,
+      createdAt: t.createdAt || null
+    }));
+    return res.json({ ok: true, scope: myTeam, total: resolved.length + credits, credits, externalIds, rows, ...kpiSnapshotInfo(snapshot) });
   } catch (error) {
     console.error('Read my resolved failed:', error);
     return res.status(500).json({ error: 'read_my_resolved_failed' });
@@ -13103,7 +13274,10 @@ const LIVE_SYNC_FIELDS = [
   // "Your ticket was taken" reaches the agent who lost it right away.
   'ticketTakenAlerts',
   // Each agent's takes today, so a board can say no before trying.
-  'supportTakeLog'
+  'supportTakeLog',
+  // A thank-you reaches the note's author now; Focus mode has to reach every
+  // board that might auto-assign.
+  'noteKudos', 'agentFocus'
 ];
 
 function sseFrame(rev, type, data) {
