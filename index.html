@@ -4964,6 +4964,16 @@ th {
   cursor: pointer;
 }
 .board-filter-notice button:hover { background: var(--blue-100, #dbeafe); }
+.my-resolved-notice { flex-direction: column; align-items: stretch; }
+.my-resolved-notice .mrn-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.my-resolved-notice .mrn-head span:first-child { flex: 1; min-width: 220px; }
+.my-resolved-notice .mrn-off summary { cursor: pointer; font-weight: 700; margin-top: 4px; }
+.my-resolved-notice .mrn-off ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.my-resolved-notice .mrn-off li { display: grid; grid-template-columns: 64px 1fr minmax(80px, 180px) 96px; gap: 10px; padding: 4px 0; border-top: 1px solid var(--blue-100, #dbeafe); }
+.my-resolved-notice .mrn-num { font-weight: 700; font-variant-numeric: tabular-nums; }
+.my-resolved-notice .mrn-subj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.my-resolved-notice .mrn-co, .my-resolved-notice .mrn-date { opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .my-resolved-notice .mrn-off li { grid-template-columns: 56px 1fr; } .my-resolved-notice .mrn-co, .my-resolved-notice .mrn-date { display: none; } }
 .wip-warn-agent { font-weight: 600; }
 .wip-warn-note { color: var(--amber-700, #b45309); font-style: italic; }
 .wip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
@@ -8522,6 +8532,116 @@ body > header :focus-visible,
   .card-act:active { transform: none; }
 }
 
+/* ---- Inky ---------------------------------------------------------------- */
+.inky-btn .inky-btn-face { font-size: 17px; line-height: 1; }
+.inky-badge { background: var(--indigo-600) !important; }
+.inky-title-face { font-size: 1.1em; }
+/* Workload pills: the count shows priority-weighted load. */
+.agent-pill .cnt { cursor: pointer; }
+.agent-pill.load-ok .cnt { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--emerald-600) 70%, transparent); }
+.agent-pill.load-busy .cnt { background: var(--amber-500) !important; color: #1f1300 !important; }
+.agent-pill.load-heavy .cnt { background: var(--rose-600) !important; color: #fff !important; }
+.agent-pill.is-focus { outline: 2px dashed color-mix(in srgb, var(--agent-accent) 70%, transparent); outline-offset: 1px; }
+.agent-pill .pill-focus { font-size: 11px; margin-right: 1px; }
+.inky-load-pop { position: absolute; z-index: 4000; width: min(380px, calc(100vw - 16px)); background: var(--surface); color: var(--slate-900); border: 1px solid var(--slate-200); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.22); padding: 10px; font-size: 13px; }
+.ilp-head { margin-bottom: 6px; }
+.ilp-mix { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.ilp-p { border-radius: 999px; padding: 2px 8px; font-weight: 700; font-size: 12px; background: var(--slate-100); }
+.ilp-p.ilp-High { background: color-mix(in srgb, var(--rose-600) 18%, transparent); color: var(--rose-600); }
+.ilp-p.ilp-Medium { background: color-mix(in srgb, var(--amber-500) 22%, transparent); }
+.ilp-level { font-weight: 800; }
+.ilp-level.ilp-ok { color: var(--emerald-600); }
+.ilp-level.ilp-busy { color: var(--amber-500); }
+.ilp-level.ilp-heavy { color: var(--rose-600); }
+.ilp-list { display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow-y: auto; }
+.ilp-row { display: grid; grid-template-columns: 10px 52px 1fr auto; align-items: center; gap: 6px; text-align: left; border: 0; background: transparent; color: inherit; padding: 5px 4px; border-radius: 8px; cursor: pointer; font: inherit; }
+.ilp-row:hover { background: var(--slate-100); }
+.ilp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--slate-400); }
+.ilp-dot.ilp-High { background: var(--rose-600); }
+.ilp-dot.ilp-Medium { background: var(--amber-500); }
+.ilp-num { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ilp-subj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ilp-sla { font-size: 11px; white-space: nowrap; }
+.ilp-empty, .ilp-more { color: var(--slate-400); padding: 4px; }
+/* Mood badge on cards. */
+.inky-mood { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; padding: 1px 7px; font-size: 11px; font-weight: 800; vertical-align: middle; }
+.inky-mood-upset { background: color-mix(in srgb, var(--amber-500) 24%, transparent); color: color-mix(in srgb, var(--amber-500) 55%, var(--slate-900)); }
+.inky-mood-angry { background: color-mix(in srgb, var(--rose-600) 18%, transparent); color: var(--rose-600); }
+/* Thank-yous on notes. */
+.note-kudos { border: 1px solid var(--slate-200); background: transparent; color: inherit; border-radius: 999px; padding: 0 7px; font-size: 12px; line-height: 20px; cursor: pointer; margin-left: 4px; }
+.note-kudos:hover { background: var(--slate-100); }
+.note-kudos.thanked { background: color-mix(in srgb, var(--indigo-600) 16%, transparent); border-color: color-mix(in srgb, var(--indigo-600) 45%, transparent); cursor: default; }
+.note-kudos.is-mine { cursor: default; }
+/* Board pulse. */
+.board-pulse { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--slate-400); white-space: nowrap; padding: 0 8px; }
+.board-pulse strong { color: inherit; filter: brightness(1.3); }
+.pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--slate-400); }
+.pulse-dot.beat { background: var(--emerald-600); animation: inkyBeat 1.6s ease-in-out infinite; }
+@keyframes inkyBeat { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.5); opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .pulse-dot.beat { animation: none; } }
+@media (max-width: 760px) { .board-pulse { display: none; } }
+/* SLA early warning in My Alerts. */
+.mention-card.sla-early { border-left: 4px solid var(--amber-500); }
+.inky-avatar-sm { background: var(--indigo-600) !important; font-size: 14px; }
+/* Hub. */
+.inky-modal { max-width: 720px; width: min(720px, calc(100vw - 24px)); }
+.inky-tabs { display: flex; gap: 4px; padding: 0 18px; border-bottom: 1px solid var(--slate-200); overflow-x: auto; }
+.inky-tabs button { border: 0; background: transparent; color: var(--slate-400); font: inherit; font-weight: 700; padding: 10px 12px; border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; }
+.inky-tabs button.active { color: var(--indigo-600); border-bottom-color: var(--indigo-600); }
+.inky-body { padding: 14px 18px; font-size: 14px; }
+.inky-body h3 { font-size: 14px; margin: 16px 0 6px; }
+.inky-hello { margin: 0 0 10px; font-size: 15px; }
+.inky-muted { color: var(--slate-400); font-size: 13px; }
+.inky-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.inky-stat { border: 1px solid var(--slate-200); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; background: var(--surface-soft); }
+.inky-stat strong { font-size: 22px; }
+.inky-stat span { color: var(--slate-400); font-size: 12px; }
+.inky-stat.bad strong { color: var(--rose-600); }
+.inky-list { display: flex; flex-direction: column; gap: 2px; }
+.inky-row { display: grid; grid-template-columns: 58px 1fr auto; gap: 8px; align-items: center; text-align: left; border: 0; background: transparent; color: inherit; font: inherit; padding: 6px; border-radius: 8px; cursor: pointer; }
+.inky-row:hover { background: var(--slate-100); }
+.inky-row-num { font-weight: 700; font-variant-numeric: tabular-nums; }
+.inky-row-subj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inky-row-extra { font-size: 12px; white-space: nowrap; color: var(--slate-400); }
+.inky-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.inky-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.inky-trend { border: 1px solid var(--slate-200); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+.inky-trend-head { margin-bottom: 6px; }
+.inky-health { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--slate-200); border-radius: 12px; padding: 8px 10px; margin-bottom: 6px; }
+.inky-health-score { font-weight: 900; font-size: 18px; text-align: center; border-radius: 10px; padding: 6px 0; }
+.inky-health-risk .inky-health-score { background: color-mix(in srgb, var(--rose-600) 16%, transparent); color: var(--rose-600); }
+.inky-health-watch .inky-health-score { background: color-mix(in srgb, var(--amber-500) 20%, transparent); }
+.inky-player { display: flex; align-items: center; gap: 10px; border: 1px solid var(--slate-200); border-radius: 12px; padding: 10px; }
+.inky-player-badge { color: #fff; font-weight: 900; border-radius: 10px; padding: 8px 10px; }
+.inky-load { display: flex; flex-direction: column; gap: 4px; }
+.inky-load-row { display: grid; grid-template-columns: 52px 110px 1fr; gap: 8px; align-items: center; }
+.inky-load-name { font-weight: 800; color: var(--agent-accent); }
+/* Ask Inky, inside a ticket. */
+.em-inky-btn.active { background: color-mix(in srgb, var(--indigo-600) 16%, transparent); }
+.inky-ask { margin: 8px 16px; border: 1px solid color-mix(in srgb, var(--indigo-600) 35%, var(--slate-200)); border-radius: 12px; padding: 10px 12px; background: color-mix(in srgb, var(--indigo-600) 5%, var(--surface)); font-size: 13px; max-height: 46vh; overflow-y: auto; }
+.inky-ask-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.inky-ask-close { margin-left: auto; border: 0; background: transparent; color: inherit; font-size: 18px; cursor: pointer; line-height: 1; }
+.inky-ask-row { margin: 4px 0; }
+.inky-ask-sec h4 { margin: 10px 0 4px; font-size: 13px; }
+.inky-chip { display: inline-block; border-radius: 999px; padding: 1px 8px; font-weight: 800; font-size: 12px; background: var(--slate-100); }
+.inky-chip.good { background: color-mix(in srgb, var(--emerald-600) 16%, transparent); color: var(--emerald-600); }
+.inky-chip.warn { background: color-mix(in srgb, var(--amber-500) 22%, transparent); }
+.inky-chip.bad { background: color-mix(in srgb, var(--rose-600) 16%, transparent); color: var(--rose-600); }
+.inky-sim { padding: 5px 0; border-top: 1px solid var(--slate-200); }
+.inky-sim:first-child { border-top: 0; }
+.inky-sim-note { margin-top: 2px; font-style: italic; }
+.inky-link { border: 0; background: transparent; color: var(--indigo-600); font: inherit; font-weight: 800; cursor: pointer; padding: 0; }
+.inky-tpl { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 5px 0; }
+.inky-tpl-body { white-space: pre-wrap; }
+.inky-handover { white-space: pre-wrap; font: inherit; margin: 0; background: var(--surface-soft); border-radius: 8px; padding: 6px 8px; }
+@media (max-width: 640px) {
+  .inky-load-row { grid-template-columns: 48px 1fr; }
+  .inky-load-row .inky-muted { grid-column: 1 / -1; }
+  .inky-health { grid-template-columns: 44px 1fr; }
+  .inky-health button { grid-column: 1 / -1; }
+  .inky-row { grid-template-columns: 52px 1fr; }
+  .inky-row-extra { display: none; }
+}
 </style>
 <style id="notes-panel-style">
 /* Notes beside the ticket. The ticket modal's Notes button docks the notes
@@ -8795,6 +8915,7 @@ body > header :focus-visible,
     <button class="theme-toggle-btn" id="theme-toggle-btn" type="button" title="Toggle dark mode" aria-label="Toggle dark mode"></button>
     <button class="break-btn" id="break-btn" type="button" title="Pause your shift. SLA timers on your tickets stop until you come back.">Take a break</button>
     <button class="create-ticket-btn" id="create-ticket-btn">&#43; New Ticket</button>
+    <button class="mentions-btn inky-btn" id="inky-btn" type="button" title="Inky - your brief, trends, client health and the team (b)"><span class="inky-btn-face" aria-hidden="true">&#128025;</span><span class="mentions-badge inky-badge" id="inky-badge" style="display:none">0</span></button>
     <button class="mentions-btn" id="mentions-btn" title="Tagged Alerts"><span class="bell-icon">&#128276;</span><span class="mentions-badge" id="mentions-badge" style="display:none">0</span></button>
     <div class="user-avatar-pill" id="headerAvatar" title="Current user profile picture">
       <span class="avatar-image" id="headerAvatarImage">?</span>
@@ -8872,6 +8993,7 @@ body > header :focus-visible,
 </div>
     </div>
     <div class="workload-bar" id="workload-bar"></div>
+    <div class="board-pulse" id="board-pulse" title="What happened on the board in the last hour"></div>
   </div>
 </header>
 <div class="crm-shell">
@@ -8986,6 +9108,7 @@ body > header :focus-visible,
 </div>
 <div class="wip-warning" id="wip-warning" style="display:none"></div>
 <div class="board-filter-notice" id="board-filter-notice" style="display:none"></div>
+<div class="board-filter-notice my-resolved-notice" id="my-resolved-notice" style="display:none"></div>
 <div class="lane-board" id="lane-board" style="display:none"></div>
 <div class="board" id="main-board">
   <div class="column col-new"><div class="col-header"> New <span class="col-badge" id="badge-new">0</span></div><div class="col-body" id="col-new" data-col="new"><div class="loading"><div class="spinner"></div><span>Fetching…</span></div></div></div>
@@ -9504,7 +9627,7 @@ body > header :focus-visible,
 <div id="toast"></div>
 
 <!-- Email modal -->
-<div class="modal-bg" id="email-modal"><div class="modal"><div class="modal-head"><h2 id="em-title"></h2><button type="button" class="em-notes-btn" id="em-notes-btn" aria-pressed="false" title="Internal notes - opens beside the ticket"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg><span>Notes</span><span class="em-notes-count" id="em-notes-count" hidden>0</span></button><button class="modal-close-x" data-close="email-modal"></button></div><div class="modal-meta-bar" id="em-meta"></div><div class="tr-bar" id="em-tr-bar"></div><div class="em-thread-list" id="em-thread"></div>
+<div class="modal-bg" id="email-modal"><div class="modal"><div class="modal-head"><h2 id="em-title"></h2><button type="button" class="em-notes-btn" id="em-notes-btn" aria-pressed="false" title="Internal notes - opens beside the ticket"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg><span>Notes</span><span class="em-notes-count" id="em-notes-count" hidden>0</span></button><button type="button" class="em-notes-btn em-inky-btn" id="em-inky-btn" title="Ask Inky: similar tickets, how they were solved, and a suggested reply (i)"><span aria-hidden="true">&#128025;</span><span>Ask Inky</span></button><button class="modal-close-x" data-close="email-modal"></button></div><div class="modal-meta-bar" id="em-meta"></div><div class="inky-ask" id="inky-ask" hidden></div><div class="tr-bar" id="em-tr-bar"></div><div class="em-thread-list" id="em-thread"></div>
 <div class="modal-body-scroll" id="em-body"></div>
 <div class="em-context" id="em-context"></div>
 <!-- Replying to the client, without leaving the board. Collapsed until the
@@ -10013,6 +10136,570 @@ function applyAgentRoster(roster){
 }
 const PALETTE=['var(--ag-0)','var(--ag-1)','var(--ag-2)','var(--ag-3)','var(--ag-4)','var(--ag-5)','var(--ag-6)','var(--ag-7)','var(--ag-8)','var(--ag-9)','var(--ag-10)','var(--ag-11)','var(--ag-12)','var(--ag-13)','var(--ag-14)','var(--ag-15)','var(--ag-16)','var(--ag-17)','var(--ag-18)','var(--ag-19)','var(--ag-20)','var(--ag-21)'];
 function agentColor(t){let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%PALETTE.length;return PALETTE[h];}
+/* ============================================================================
+   Inky - the board's octopus helper.
+
+   Everything here runs on plain rules over the board's own data: no AI calls,
+   nothing sent anywhere. Inky:
+   - writes a morning brief (once a day, and on demand with the b key),
+   - answers "Ask Inky" on a ticket (similar tickets, how they were solved, a
+     suggested template, the client's mood and health),
+   - writes a handover note when a ticket changes hands,
+   - carries thank-yous on notes and names the month's team player,
+   - colours the workload pills by priority-weighted load,
+   - runs Focus mode (auto-assign skips you for a while),
+   - scores each client's health and each email's mood,
+   - spots trending problems in the last 24 hours,
+   - keeps the board pulse, and warns at 75% of an SLA.
+   ========================================================================== */
+
+// Synced board state (see buildStatePayload, liveSyncTargets, loadState).
+// {`${ticketId}|${noteTs}|${AUTHOR}`: {GIVER: thankedAt}}
+const noteKudos={};
+// {AGENT: {until, at}}
+const agentFocus={};
+
+function inkyMe(){return agentIdentityCode(currentUser());}
+function inkyStore(key,fallback){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback;}catch(_){return fallback;}}
+function inkyStoreSet(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch(_){}}
+function inkyDayKey(at=Date.now()){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Tunis'}).format(new Date(at));}catch(_){return new Date(at).toISOString().slice(0,10);}}
+function inkyTicketText(t){return `${t?.email?.subject||''}\n${t?.email?.summary||''}`;}
+function inkyCompanyOf(id){
+  const ce=ticketClientEmail[id];
+  const hs=ce?hsCache[ce]:null;
+  if(hs?.companyName)return hs.companyName;
+  const domain=String(ce||'').split('@')[1]||'';
+  if(!domain||/gmail|hotmail|outlook|yahoo|icloud|live\.|msn\./i.test(domain))return null;
+  return domain;
+}
+function inkyIsOpen(id){
+  if(ticketCategory[id]==='Spam'||isArchivedTicket(id)||isDuplicateTicket(id))return false;
+  return normalizeTicketStage(ticketState[id]||'new')!=='res';
+}
+function inkyTicketAt(t){return new Date(ticketCreatedAt[t.id]||t.email?.receivedDateTime||0).getTime()||0;}
+
+/* ---- Focus mode ---------------------------------------------------------- */
+function agentFocusUntil(agent,now=Date.now()){
+  const e=agentFocus[String(agent||'').toUpperCase()];
+  const until=Number(e?.until||0);
+  return until>now?until:0;
+}
+function inkySetFocus(minutes){
+  const me=inkyMe();
+  if(!SUPPORT_AGENTS.includes(me))return showToast('Focus mode is for support agents','warn');
+  const now=Date.now();
+  agentFocus[me]={until:minutes>0?now+minutes*60000:0,at:now};
+  saveState(minutes>0?'focus_mode_on':'focus_mode_off');
+  updateWorkload();
+  inkyRenderHubIfOpen();
+  showToast(minutes>0?`Focus mode on until ${new Date(now+minutes*60000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}. Auto-assign will skip you.`:'Focus mode off. Auto-assign can give you tickets again.','ok');
+}
+function inkyToggleFocus(){inkySetFocus(agentFocusUntil(inkyMe())?0:60);}
+
+/* ---- Mood: does this email sound upset? ----------------------------------- */
+const INKY_MOOD_STRONG=[/\bunacceptabl/i,/\binacceptabl/i,/\binaceptabl/i,/\binakzeptab/i,/\binaccettabil/i,/\blawyer|\bavocat|\babogad|\banwalt|\blegal action|\bpoursuite/i,/\bcancel+(ing|ation)? (our|the|my) (contract|subscription)|\br[ée]silier|\br[ée]siliation|\bcancelar (el|nuestro) contrato|\bk[üu]ndig/i,/\brefund|\brembours|\breembols|\br[üu]ckerstatt/i,/\bfurious|\bdisgust|\bscandal|\bworst\b|\bhorrible|\bterrible|\bpathetic|\bridicul|\bvergogn|\bhonteu/i,/\bcomplaint|\bplainte|\bqueja|\breclamaci[oó]n|\bbeschwerde|\breclamo/i,/\bescalat/i];
+const INKY_MOOD_MEDIUM=[/\bstill (not|no|waiting|nothing|broken)|\btoujours (pas|en attente|rien)|\btodav[ií]a (no|sin)|\bsigue sin|\bimmer noch (nicht|kein)|\bancora (non|niente)/i,/\bagain\b|\bencore une fois|\bde nuevo|\botra vez|\bschon wieder|\bancora una volta/i,/\b(second|third|3rd|2nd|fourth) (time|email|reminder|request)|\bderni[eè]re relance|\brelance\b/i,/\bno (response|answer|reply)|\bsans (r[ée]ponse|retour)|\bsin respuesta|\bkeine antwort|\bnessuna risposta/i,/\bnobody|\bpersonne ne|\bnadie\b|\bniemand/i,/\burgent|\burgente|\bdringend|\basap\b|\bimmediately|\bimm[ée]diatement|\binmediatamente|\bsofort\b|\bsubito\b/i,/\bdisappoint|\bd[ée]çu|\bdecepcion|\bentt[äa]usch|\bdelus/i,/\bfrustrat|\bfrustr[ée]|\bannoyed|\bénerv|\bmolest/i,/\bunhappy|\bm[ée]content|\binsatisf|\bunzufrieden/i,/\blosing (money|bookings|reservations|guests)|\bperd(ons|ent) des|\bperdiendo/i];
+const inkyMoodCache=new Map();
+function inkyMood(id){
+  const t=allTickets.find(x=>x.id===id);
+  if(!t)return{level:'calm',score:0,reasons:[]};
+  const text=inkyTicketText(t);
+  const sig=text.length+'|'+(ticketReopenedAt[id]||0)+'|'+(ticketSlaResetAt[id]||0);
+  const cached=inkyMoodCache.get(id);
+  if(cached&&cached.sig===sig)return cached.mood;
+  let score=0;const reasons=[];
+  const strong=INKY_MOOD_STRONG.filter(re=>re.test(text)).length;
+  const medium=INKY_MOOD_MEDIUM.filter(re=>re.test(text)).length;
+  if(strong){score+=3*strong;reasons.push('strong words');}
+  if(medium){score+=2*medium;reasons.push(medium>1?'chasing / urgent wording':'urgent or chasing wording');}
+  if((text.match(/!/g)||[]).length>=3||/!!/.test(text)){score+=1;reasons.push('lots of "!"');}
+  const caps=(text.match(/\b[A-ZÀ-Ý]{4,}\b/g)||[]).filter(w=>!/^(HTTP|HTTPS|HTML|JSON|PDF|URL|API|SPA|WIFI|ASAP|CEST|GMT|UTC)$/.test(w)).length;
+  if(caps>=3){score+=1;reasons.push('shouting in capitals');}
+  if(ticketReopenedAt[id]){score+=1;reasons.push('re-opened after being closed');}
+  if(/^\s*((re|fw|fwd|tr|aw|wg|r)\s*:\s*){2,}/i.test(t.email?.subject||'')){score+=1;reasons.push('long back-and-forth');}
+  const level=score>=5?'angry':score>=3?'upset':'calm';
+  const mood={level,score,reasons};
+  inkyMoodCache.set(id,{sig,mood});
+  return mood;
+}
+function inkyMoodBadgeHtml(id){
+  if(!inkyIsOpen(id))return'';
+  const m=inkyMood(id);
+  if(m.level==='calm')return'';
+  const label=m.level==='angry'?'Upset client':'Unhappy client';
+  return `<span class="inky-mood inky-mood-${m.level}" title="Inky: this client sounds ${m.level==='angry'?'very ':''}unhappy (${esc(m.reasons.join(', '))}). Moved to the top of its column.">${m.level==='angry'?'&#128545;':'&#128543;'} ${label}</span> `;
+}
+// Upset clients first within a column, otherwise the order is kept.
+function inkyMoodFirst(list){
+  const rank={angry:0,upset:1,calm:2};
+  return list.map((t,i)=>({t,i,r:inkyIsOpen(t.id)?rank[inkyMood(t.id).level]:2})).sort((a,b)=>a.r-b.r||a.i-b.i).map(x=>x.t);
+}
+
+/* ---- Workload pills, weighted by priority ---------------------------------- */
+function inkyWorkloadWeights(){
+  const by=openWorkloadByAgentAndPriority();
+  const out={};
+  Object.entries(by).forEach(([a,c])=>{out[a]={...c,weight:c.High*3+c.Medium*2+c.Low};});
+  const inToday=Object.keys(out).filter(a=>!isAgentOff(a));
+  const avg=inToday.length?inToday.reduce((s,a)=>s+out[a].weight,0)/inToday.length:0;
+  Object.values(out).forEach(w=>{w.level=w.weight>=Math.max(10,avg*1.4)?'heavy':w.weight>=Math.max(6,avg*1.1)?'busy':'ok';});
+  return out;
+}
+function inkyShowLoadPopover(agent,anchor){
+  document.getElementById('inky-load-pop')?.remove();
+  const rank={High:0,Medium:1,Low:2};
+  const list=allTickets.filter(t=>isOpenWorkloadTicket(t.id)&&ticketAssignee[t.id]===agent)
+    .map(t=>({t,p:ticketPriorityBucket(t.id),sla:getSLAStatus(t.id)}))
+    .sort((a,b)=>rank[a.p]-rank[b.p]||(a.sla?.remainingMs??Infinity)-(b.sla?.remainingMs??Infinity));
+  const w=inkyWorkloadWeights()[agent]||{High:0,Medium:0,Low:0,weight:0,level:'ok'};
+  const pop=document.createElement('div');
+  pop.id='inky-load-pop';pop.className='inky-load-pop';
+  pop.innerHTML=`<div class="ilp-head"><strong>${esc(agent)}</strong> · ${list.length} open · <span class="ilp-level ilp-${w.level}">${{ok:'Comfortable',busy:'Busy',heavy:'Heavy'}[w.level]}</span></div>
+    <div class="ilp-mix"><span class="ilp-p ilp-High">${w.High} high</span><span class="ilp-p ilp-Medium">${w.Medium} medium</span><span class="ilp-p ilp-Low">${w.Low} low</span></div>
+    <div class="ilp-list">${list.slice(0,10).map(({t,p,sla})=>`<button type="button" class="ilp-row" data-ilp-open="${esc(t.id)}"><span class="ilp-dot ilp-${p}"></span><span class="ilp-num">${esc(ticketDisplayNumber(t.id))}</span><span class="ilp-subj">${esc(t.email?.subject||'(no subject)')}</span><span class="ilp-sla ${esc(sla?.cls||'')}">${esc(sla?.text||'')}</span></button>`).join('')||'<div class="ilp-empty">Nothing open.</div>'}${list.length>10?`<div class="ilp-more">+${list.length-10} more</div>`:''}</div>`;
+  document.body.appendChild(pop);
+  const r=anchor.getBoundingClientRect();
+  pop.style.top=(r.bottom+window.scrollY+6)+'px';
+  pop.style.left=Math.max(8,Math.min(window.innerWidth-pop.offsetWidth-8,r.left+window.scrollX-20))+'px';
+  pop.querySelectorAll('[data-ilp-open]').forEach(b=>b.addEventListener('click',()=>{const t=allTickets.find(x=>x.id===b.dataset.ilpOpen);pop.remove();if(t)openEmailModal(t);}));
+}
+document.addEventListener('click',e=>{
+  const cnt=e.target.closest('[data-inky-load]');
+  if(cnt){e.preventDefault();e.stopPropagation();inkyShowLoadPopover(cnt.dataset.inkyLoad,cnt);return;}
+  if(!e.target.closest('#inky-load-pop'))document.getElementById('inky-load-pop')?.remove();
+},true);
+
+/* ---- Thank-yous on notes ---------------------------------------------------- */
+function inkyNoteKey(ticketId,c){return `${ticketId}|${c.ts}|${agentIdentityCode(c.author)}`;}
+function inkyKudosHtml(ticketId,c){
+  if(!c||!c.ts||isAutoNote(c)||c.author==='Jira'||!c.author||String(c.author).toUpperCase()==='SYSTEM')return'';
+  const key=inkyNoteKey(ticketId,c);
+  const givers=Object.keys(noteKudos[key]||{});
+  const me=inkyMe();
+  const mine=agentIdentityCode(c.author)===me;
+  const thanked=givers.includes(me);
+  const who=givers.length?` - thanked by ${givers.join(', ')}`:'';
+  if(mine)return givers.length?`<span class="note-kudos is-mine" title="Thank-yous on your note${esc(who)}">&#128591; ${givers.length}</span>`:'';
+  return `<button type="button" class="note-kudos${thanked?' thanked':''}" data-kudos="${esc(key)}" title="${thanked?'You thanked them':'Say thanks for this note'}${esc(who)}">&#128591;${givers.length?' '+givers.length:''}</button>`;
+}
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-kudos]');
+  if(!btn)return;
+  e.preventDefault();e.stopPropagation();
+  const key=btn.dataset.kudos;const me=inkyMe();
+  if(!me||(noteKudos[key]||{})[me])return;
+  const author=key.split('|').pop();
+  if(author===me)return;
+  noteKudos[key]={...(noteKudos[key]||{}),[me]:Date.now()};
+  saveState('note_kudos');
+  if(typeof comTicketId!=='undefined'&&comTicketId)renderThread(comTicketId);
+  showToast(`Thanks sent to ${author} 🙏`,'ok');
+});
+// Thank-yous received, for a period: {AGENT: count}.
+function inkyKudosReceived(from,to=Date.now()){
+  const out={};
+  Object.entries(noteKudos).forEach(([key,givers])=>{
+    const author=key.split('|').pop();
+    Object.values(givers||{}).forEach(at=>{if(Number(at)>=from&&Number(at)<=to)out[author]=(out[author]||0)+1;});
+  });
+  return out;
+}
+function inkyMonthStart(){const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).getTime();}
+// A live thank-you for my note: say so now.
+function inkyOnKudosPatch(key,value){
+  const me=inkyMe();
+  if(!me||key.split('|').pop()!==me)return;
+  const before=Object.keys(noteKudos[key]||{});
+  const fresh=Object.keys(value||{}).filter(g=>!before.includes(g));
+  if(fresh.length)showToast(`🙏 ${fresh.join(', ')} thanked you for your note on ${ticketDisplayNumber(key.split('|')[0])}`,'ok');
+}
+
+/* ---- Handover note ----------------------------------------------------------- */
+function inkyHandoverText(id,from,to){
+  const t=allTickets.find(x=>x.id===id);
+  if(!t)return'';
+  const summary=String(t.email?.summary||'').replace(/\s+/g,' ').trim();
+  const ask=(t.email?.subject||'(no subject)')+(summary?` - "${summary.slice(0,140)}${summary.length>140?'…':''}"`:'');
+  const notes=(ticketComments[id]||[]).filter(c=>!isAutoNote(c)&&c.author!=='Jira');
+  const last=notes[notes.length-1];
+  const stage=COL_NAMES[normalizeTicketStage(ticketState[id]||'new')]||'New';
+  const sofar=`${stage}${last?`; last note by ${last.author}: "${String(last.text||'').replace(/\s+/g,' ').slice(0,90)}${String(last.text||'').length>90?'…':''}"`:'; no notes yet'}`;
+  const sla=getSLAStatus(id);
+  const mood=inkyMood(id);
+  const next=[sla?`SLA: ${sla.text}`:null,mood.level!=='calm'?`client sounds ${mood.level==='angry'?'very ':''}unhappy, go gently`:null,ticketJira[id]?`linked to ${canonicalJiraKey(ticketJira[id])}`:null].filter(Boolean).join(' · ')||'nothing urgent';
+  return `Handover${from?` from ${from}`:''} to ${to}.\n• Client asked: ${ask}\n• So far: ${sofar}\n• Next: ${next}`;
+}
+function inkyHandoverNote(id,from,to){
+  const prev=agentIdentityCode(from),next=agentIdentityCode(to);
+  if(!id||!next||!prev||prev===next)return;
+  const text=inkyHandoverText(id,prev,next);
+  if(!text)return;
+  // Tagging the new owner is what puts it in their My Alerts; taking a ticket
+  // yourself needs no alert.
+  postTicketComment(id,text,next===inkyMe()?[]:[next],{auto:true});
+}
+
+/* ---- Client health ---------------------------------------------------------- */
+function inkyClientHealth(){
+  const now=Date.now();const D=86400000;
+  const by=new Map();
+  allTickets.forEach(t=>{
+    if(ticketCategory[t.id]==='Spam'||isDuplicateTicket(t.id))return;
+    const company=inkyCompanyOf(t.id);
+    if(!company)return;
+    const at=inkyTicketAt(t);
+    const open=inkyIsOpen(t.id);
+    const recent=at>now-30*D;
+    if(!open&&!recent)return;
+    if(!by.has(company))by.set(company,{company,open:0,recent14:0,overdue:0,reopened:0,upset:0,angry:0,tickets:[],cs:{}});
+    const c=by.get(company);
+    c.tickets.push(t.id);
+    if(open){c.open++;const sla=getSLAStatus(t.id);if(sla?.overdue)c.overdue++;const m=inkyMood(t.id).level;if(m==='angry')c.angry++;else if(m==='upset')c.upset++;}
+    if(at>now-14*D)c.recent14++;
+    if(Number(ticketReopenedAt[t.id]||0)>now-30*D)c.reopened++;
+    const cs=normalizeCSAgent(ticketCSOwner[t.id]||'');if(cs)c.cs[cs]=(c.cs[cs]||0)+1;
+  });
+  return [...by.values()].map(c=>{
+    const penalty=c.open*4+c.overdue*12+c.reopened*10+c.angry*15+c.upset*6+Math.max(0,c.recent14-3)*3;
+    const score=Math.max(0,Math.min(100,100-penalty));
+    const reasons=[c.open?`${c.open} open`:null,c.overdue?`${c.overdue} overdue`:null,c.reopened?`${c.reopened} re-opened`:null,c.angry+c.upset?`${c.angry+c.upset} unhappy email${c.angry+c.upset===1?'':'s'}`:null,c.recent14>3?`${c.recent14} tickets in 14 days`:null].filter(Boolean);
+    const csOwner=Object.entries(c.cs).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+    return {...c,score,level:score<50?'risk':score<75?'watch':'good',reasons,csOwner};
+  }).sort((a,b)=>a.score-b.score);
+}
+function inkyHealthFor(id){const co=inkyCompanyOf(id);return co?inkyClientHealth().find(h=>h.company===co)||null:null;}
+function inkyFlagToCS(company){
+  const h=inkyClientHealth().find(x=>x.company===company);
+  if(!h)return;
+  const latest=h.tickets.map(id=>allTickets.find(t=>t.id===id)).filter(Boolean).sort((a,b)=>inkyTicketAt(b)-inkyTicketAt(a))[0];
+  if(!latest)return;
+  const tags=h.csOwner?[h.csOwner]:[];
+  postTicketComment(latest.id,`Client health check: ${company} is at ${h.score}/100 (${h.reasons.join(', ')}). Worth a call from CS before they complain.`,tags,{auto:true});
+  showToast(h.csOwner?`Inky flagged ${company} to ${h.csOwner}`:`Inky left a note on ${ticketDisplayNumber(latest.id)} (no CS owner to tag)`,'ok');
+}
+
+/* ---- Trending problems -------------------------------------------------------- */
+const INKY_STOP=new Set('the and for with from this that you your our not are has have was were can will about please hello dear thanks thank regards support issue question help hotel hôtel hola bonjour merci gracias danke grazie pour avec dans les des une est pas sur que qui por para con los las del una que bitte und der die das mit von ein eine ist nicht per con che non della dei the good morning afternoon team kind best re fw fwd tr aw wg urgent quinta velma request problem probleme problema new'.split(' '));
+function inkyTokens(text){
+  return [...new Set(String(text||'').toLowerCase().replace(/^\s*((re|fw|fwd|tr|aw|wg)\s*:\s*)+/gi,'').split(/[^a-z0-9à-ÿ]+/).filter(w=>w.length>=4&&!INKY_STOP.has(w)&&!/^\d+$/.test(w)))];
+}
+function inkyTrends(hours=24,min=3){
+  const since=Date.now()-hours*3600000;
+  const recent=allTickets.filter(t=>ticketCategory[t.id]!=='Spam'&&!isDuplicateTicket(t.id)&&inkyTicketAt(t)>=since);
+  const groups=new Map();
+  const add=(key,label,id)=>{if(!groups.has(key))groups.set(key,{key,label,ids:new Set()});groups.get(key).ids.add(id);};
+  recent.forEach(t=>{
+    inkyTokens(t.email?.subject).forEach(w=>add('w:'+w,w,t.id));
+    const st=SUBTYPE_BY_ID[ticketSubtype[t.id]||''];
+    if(st)add('s:'+st.id,st.label,t.id);
+  });
+  // Distinct companies, so one client sending five emails is not a "trend".
+  const companies=ids=>new Set([...ids].map(id=>inkyCompanyOf(id)||ticketClientEmail[id]||id)).size;
+  let list=[...groups.values()].filter(g=>g.ids.size>=min&&companies(g.ids)>=2);
+  list.sort((a,b)=>b.ids.size-a.ids.size);
+  // Fold groups that are mostly the same tickets into the bigger one.
+  const out=[];
+  list.forEach(g=>{
+    const twin=out.find(o=>{const shared=[...g.ids].filter(id=>o.ids.has(id)).length;return shared>=Math.ceil(g.ids.size*0.6);});
+    if(twin){if(!twin.also.includes(g.label)&&twin.also.length<2)twin.also.push(g.label);g.ids.forEach(id=>twin.ids.add(id));}
+    else out.push({...g,ids:new Set(g.ids),also:[]});
+  });
+  return out.slice(0,5).map(g=>({key:g.key,label:[g.label,...g.also].join(', '),ids:[...g.ids],companies:companies(g.ids)}));
+}
+async function inkyTrendToJira(trend){
+  const lines=trend.ids.map(id=>{const t=allTickets.find(x=>x.id===id);return `- ${ticketDisplayNumber(id)} ${t?.email?.subject||''} (${inkyCompanyOf(id)||ticketClientEmail[id]||'unknown'})`;});
+  const text=`Several clients report the same problem: "${trend.label}"\n${trend.ids.length} tickets from ${trend.companies} clients in the last 24 hours.\n\nTickets:\n${lines.join('\n')}`;
+  try{await navigator.clipboard.writeText(text);}catch(_){}
+  const base=String(jiraConnection.baseUrl||'').replace(/\/+$/,'');
+  if(base)window.open(base+'/secure/CreateIssue!default.jspa','_blank','noopener');
+  const key=prompt(`Inky copied a description for Jira${base?' and opened Jira':''}. Paste it into the new issue.\n\nWhen the issue exists, enter its key here (for example QS-1234) to link all ${trend.ids.length} tickets to it:`,'');
+  const normalized=key?canonicalJiraKey(key):'';
+  if(!normalized){if(key)showToast('That is not a Jira key like QS-1234','warn');return;}
+  let linked=0;
+  for(const id of trend.ids){
+    if(canonicalJiraKey(ticketJira[id])===normalized)continue;
+    const out=await apiLinkJiraTicket(id,normalized).catch(()=>null);
+    if(out?.ok){ticketJira[id]=canonicalJiraKey(out.jiraKey||normalized)||normalized;linked++;}
+  }
+  saveState('jira_linked_trend');
+  await refreshLinkedJiraIssues(true).catch(()=>{});
+  renderBoard();updateJiraBadge();
+  showToast(`Linked ${linked} ticket${linked===1?'':'s'} to ${normalized}`,'ok');
+}
+
+/* ---- SLA early warning (75%) ---------------------------------------------- */
+let inkySlaCache={at:0,user:'',list:[]};
+const inkySlaSeen=inkyStore('inky_sla_seen',{});
+function inkySlaWarnings(user=currentUser()){
+  const me=agentIdentityCode(user);
+  if(!me)return[];
+  if(inkySlaCache.user===me&&Date.now()-inkySlaCache.at<30000)return inkySlaCache.list;
+  const list=[];let seenChanged=false;
+  allTickets.forEach(t=>{
+    if(agentIdentityCode(ticketAssignee[t.id])!==me||!inkyIsOpen(t.id)||isSnoozed(t.id))return;
+    const st=getSLAStatus(t.id);
+    if(!st||st.noClock)return;
+    if(!(st.overdue||Number(st.usedPct)>=0.75))return;
+    const key=`sla75:${t.id}:${st.resetAt||ticketCreatedAt[t.id]||''}`;
+    if(!inkySlaSeen[key]){inkySlaSeen[key]=Date.now();seenChanged=true;}
+    list.push({id:t.id,ticket:t,key,ts:inkySlaSeen[key],overdue:!!st.overdue,usedPct:Number(st.usedPct)||1,text:st.text});
+  });
+  if(seenChanged){
+    const cutoff=Date.now()-14*86400000;
+    Object.keys(inkySlaSeen).forEach(k=>{if(inkySlaSeen[k]<cutoff)delete inkySlaSeen[k];});
+    inkyStoreSet('inky_sla_seen',inkySlaSeen);
+  }
+  inkySlaCache={at:Date.now(),user:me,list};
+  return list;
+}
+const inkySlaNotified=new Set(inkyStore('inky_sla_notified',[]));
+function inkySlaTick(){
+  if(!currentSessionUser)return;
+  inkySlaCache.at=0;
+  const fresh=inkySlaWarnings().filter(w=>!w.overdue&&!inkySlaNotified.has(w.key)&&!isAlertRead(w.key,currentUser()));
+  fresh.forEach(w=>{
+    inkySlaNotified.add(w.key);
+    showToast(`🐙 ${ticketDisplayNumber(w.id)} has used ${Math.round(w.usedPct*100)}% of its SLA - ${w.text}`,'warn');
+    showBrowserNotification(`${ticketDisplayNumber(w.id)}: SLA ${Math.round(w.usedPct*100)}% used`,`${w.ticket?.email?.subject||''} - ${w.text}`);
+  });
+  if(fresh.length){inkyStoreSet('inky_sla_notified',[...inkySlaNotified].slice(-300));updateMentionsBadge();}
+}
+setInterval(inkySlaTick,60000);
+
+/* ---- Board pulse ---------------------------------------------------------------- */
+function inkyPulse(windowMs=3600000){
+  const since=Date.now()-windowMs;
+  let inCount=0,resolved=0,moved=0;
+  allTickets.forEach(t=>{
+    if(ticketCategory[t.id]==='Spam')return;
+    if(inkyTicketAt(t)>=since)inCount++;
+    const stageAt=Number(ticketStageTouchedAt[t.id]||0);
+    if(stageAt>=since&&normalizeTicketStage(ticketState[t.id]||'new')==='res')resolved++;
+    if(Number(ticketAssigneeBy[t.id]?.at||0)>=since&&ticketAssigneeBy[t.id]?.from)moved++;
+  });
+  return{inCount,resolved,moved};
+}
+function inkyRenderPulse(){
+  const el=document.getElementById('board-pulse');
+  if(!el)return;
+  if(!allTickets.length){el.innerHTML='';return;}
+  const p=inkyPulse();
+  const beat=p.inCount+p.resolved+p.moved>0;
+  el.innerHTML=`<span class="pulse-dot${beat?' beat':''}" aria-hidden="true"></span><span>Last hour: <strong>${p.inCount}</strong> in · <strong>${p.resolved}</strong> resolved${p.moved?` · <strong>${p.moved}</strong> handed over`:''}</span>`;
+}
+setInterval(inkyRenderPulse,60000);
+
+/* ---- Inky hub: brief, trends, client health, team ------------------------------ */
+let inkyHubTab='brief';
+function inkyEnsureHub(){
+  let modal=document.getElementById('inky-modal');
+  if(modal)return modal;
+  modal=document.createElement('div');
+  modal.className='modal-bg';modal.id='inky-modal';
+  modal.innerHTML=`<div class="modal inky-modal"><div class="modal-head"><h2><span class="inky-title-face" aria-hidden="true">&#128025;</span> Inky</h2><button class="modal-close-x" data-close="inky-modal"></button></div>
+    <div class="inky-tabs" role="tablist">
+      <button type="button" role="tab" data-inky-tab="brief">My brief</button>
+      <button type="button" role="tab" data-inky-tab="trends">Trends</button>
+      <button type="button" role="tab" data-inky-tab="health">Client health</button>
+      <button type="button" role="tab" data-inky-tab="team">Team</button>
+    </div>
+    <div class="modal-body-scroll inky-body" id="inky-body"></div>
+    <div class="modal-actions"><a class="btn-out" href="/recap" target="_blank" rel="noopener">Weekly recap</a><button class="btn-out" data-close="inky-modal">Close</button></div></div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click',e=>{
+    if(e.target===modal||e.target.closest('[data-close="inky-modal"]')){modal.classList.remove('open');return;}
+    const tab=e.target.closest('[data-inky-tab]');
+    if(tab){inkyHubTab=tab.dataset.inkyTab;inkyRenderHub();return;}
+    const open=e.target.closest('[data-inky-open]');
+    if(open){const t=allTickets.find(x=>x.id===open.dataset.inkyOpen);if(t){modal.classList.remove('open');openEmailModal(t);}return;}
+    const focus=e.target.closest('[data-inky-focus]');
+    if(focus){inkySetFocus(Number(focus.dataset.inkyFocus));return;}
+    const flag=e.target.closest('[data-inky-flag]');
+    if(flag){inkyFlagToCS(flag.dataset.inkyFlag);return;}
+    const jira=e.target.closest('[data-inky-jira]');
+    if(jira){const tr=inkyTrends().find(x=>x.key===jira.dataset.inkyJira);if(tr)inkyTrendToJira(tr);return;}
+    const show=e.target.closest('[data-inky-show]');
+    if(show){const tr=inkyTrends().find(x=>x.key===show.dataset.inkyShow);if(tr){modal.classList.remove('open');inkyShowTicketsOnBoard(tr.ids);}return;}
+  });
+  return modal;
+}
+function inkyShowTicketsOnBoard(ids){
+  // The ticket-number search takes a list, so the board narrows to exactly these.
+  activeTicketNumber=ids.map(id=>ticketDisplayNumber(id).replace('#','')).join(' ');
+  if(typeof syncFilterControlsToState==='function')syncFilterControlsToState();
+  renderBoard();
+  showToast(`Showing ${ids.length} tickets Inky grouped - clear the search to see everything`,'ok');
+}
+function inkyOpenHub(tab){
+  if(tab)inkyHubTab=tab;
+  const modal=inkyEnsureHub();
+  inkyRenderHub();
+  modal.classList.add('open');
+  if(inkyHubTab==='brief')inkyStoreSet('inky_brief_seen',inkyDayKey()+'|'+inkyMe());
+}
+function inkyRenderHubIfOpen(){if(document.getElementById('inky-modal')?.classList.contains('open'))inkyRenderHub();}
+function inkyRenderHub(){
+  const body=document.getElementById('inky-body');
+  if(!body)return;
+  document.querySelectorAll('[data-inky-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.inkyTab===inkyHubTab);b.setAttribute('aria-selected',b.dataset.inkyTab===inkyHubTab);});
+  body.innerHTML=inkyHubTab==='trends'?inkyTrendsHtml():inkyHubTab==='health'?inkyHealthHtml():inkyHubTab==='team'?inkyTeamHtml():inkyBriefHtml();
+}
+function inkyTicketRow(id,extra=''){
+  const t=allTickets.find(x=>x.id===id);
+  return `<button type="button" class="inky-row" data-inky-open="${esc(id)}"><span class="inky-row-num">${esc(ticketDisplayNumber(id))}</span><span class="inky-row-subj">${inkyMoodBadgeHtml(id)}${esc(t?.email?.subject||'(no subject)')}</span><span class="inky-row-extra">${extra}</span></button>`;
+}
+function inkyBriefHtml(){
+  const me=inkyMe();const team=currentUserTeam();const now=Date.now();
+  const hour=new Date().getHours();
+  const hello=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
+  const mine=t=>team==='cs'?normalizeCSAgent(ticketCSOwner[t.id]||'')===me:agentIdentityCode(ticketAssignee[t.id])===me;
+  const lastVisit=Number(inkyStore('inky_last_visit_'+me,0))||now-16*3600000;
+  const since=Math.min(lastVisit,now-8*3600000);
+  const open=allTickets.filter(t=>inkyIsOpen(t.id)&&!isSnoozed(t.id));
+  const myOpen=open.filter(mine);
+  const fresh=allTickets.filter(t=>ticketCategory[t.id]!=='Spam'&&inkyTicketAt(t)>=since);
+  const myFresh=fresh.filter(mine);
+  const slaRows=myOpen.map(t=>({t,s:getSLAStatus(t.id)})).filter(x=>x.s&&!x.s.noClock&&(x.s.overdue||x.s.remainingMs<8*3600000)).sort((a,b)=>(a.s.remainingMs??-Infinity)-(b.s.remainingMs??-Infinity));
+  const upset=myOpen.filter(t=>inkyMood(t.id).level!=='calm');
+  const reopen=typeof pendingReopenRequests==='function'?pendingReopenRequests().length:0;
+  const unread=getAlertFeed(currentUser()).filter(x=>x.isUnread).length;
+  const off=[...SUPPORT_AGENTS,...CS_AGENTS].filter(a=>isAgentOff(a));
+  const focusing=SUPPORT_AGENTS.filter(a=>agentFocusUntil(a));
+  const trends=inkyTrends();
+  const risk=inkyClientHealth().filter(h=>h.level==='risk'&&(team!=='cs'||h.csOwner===me)).slice(0,3);
+  const myFocus=agentFocusUntil(me);
+  const lines=[];
+  lines.push(`<p class="inky-hello">${hello}, <strong>${esc(me)}</strong>! Here is your brief for ${esc(new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}))}.</p>`);
+  const stat=(n,label,cls='')=>`<div class="inky-stat ${cls}"><strong>${n}</strong><span>${label}</span></div>`;
+  lines.push(`<div class="inky-stats">${stat(myOpen.length,'open on your plate')}${stat(myFresh.length,'new for you since last time')}${stat(slaRows.filter(x=>x.s.overdue).length,'overdue',slaRows.some(x=>x.s.overdue)?'bad':'')}${stat(unread,'unread alerts')}</div>`);
+  if(slaRows.length)lines.push(`<h3>SLA to watch today</h3><div class="inky-list">${slaRows.slice(0,8).map(x=>inkyTicketRow(x.t.id,`<span class="${esc(x.s.cls)}">${esc(x.s.text)}</span>`)).join('')}</div>`);
+  if(upset.length)lines.push(`<h3>Clients who sound unhappy</h3><div class="inky-list">${upset.slice(0,6).map(t=>inkyTicketRow(t.id)).join('')}</div>`);
+  if(myFresh.length)lines.push(`<h3>New for you</h3><div class="inky-list">${myFresh.slice(0,8).map(t=>inkyTicketRow(t.id,esc(fmtTime(inkyTicketAt(t))))).join('')}</div>`);
+  const notes=[];
+  if(reopen)notes.push(`${reopen} re-open request${reopen===1?'':'s'} waiting in My Alerts.`);
+  notes.push(`${fresh.length} ticket${fresh.length===1?'':'s'} reached the team since ${esc(new Date(since).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))}${new Date(since).toDateString()!==new Date().toDateString()?' yesterday':''}.`);
+  notes.push(off.length?`Off today: ${off.map(a=>`<strong>${esc(a)}</strong> (${esc(agentLeaveText(a).toLowerCase())})`).join(', ')}.`:'Everyone is in today.');
+  if(focusing.length)notes.push(`Focusing right now: ${focusing.map(a=>`<strong>${esc(a)}</strong>`).join(', ')}.`);
+  if(trends.length)notes.push(`Trending: ${trends.slice(0,2).map(tr=>`<strong>${tr.ids.length}</strong> tickets about "${esc(tr.label)}"`).join('; ')}. See the Trends tab.`);
+  if(risk.length)notes.push(`Clients at risk: ${risk.map(h=>`<strong>${esc(h.company)}</strong> (${h.score})`).join(', ')}. See Client health.`);
+  lines.push(`<h3>Around the team</h3><ul class="inky-notes">${notes.map(n=>`<li>${n}</li>`).join('')}</ul>`);
+  if(SUPPORT_AGENTS.includes(me))lines.push(`<h3>Focus mode</h3><p class="inky-muted">${myFocus?`You are focusing until <strong>${esc(new Date(myFocus).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))}</strong>. Auto-assign skips you until then.`:'Need a quiet hour? Auto-assign will skip you while it is on.'}</p><div class="inky-btns">${myFocus?'<button type="button" class="btn-out" data-inky-focus="0">End focus</button>':''}<button type="button" class="btn-out" data-inky-focus="30">30 min</button><button type="button" class="btn-out" data-inky-focus="60">1 hour</button><button type="button" class="btn-out" data-inky-focus="120">2 hours</button></div>`);
+  return lines.join('');
+}
+function inkyTrendsHtml(){
+  const trends=inkyTrends();
+  if(!trends.length)return `<p class="inky-muted">No trends in the last 24 hours. Inky flags a topic when at least 3 tickets from 2 or more clients mention it.</p>`;
+  return `<p class="inky-muted">Topics several clients wrote about in the last 24 hours.</p>`+trends.map(tr=>`<div class="inky-trend"><div class="inky-trend-head"><strong>${tr.ids.length} tickets</strong> about "${esc(tr.label)}" <span class="inky-muted">from ${tr.companies} clients</span></div><div class="inky-list">${tr.ids.slice(0,6).map(id=>inkyTicketRow(id,esc(inkyCompanyOf(id)||''))).join('')}${tr.ids.length>6?`<div class="inky-muted">+${tr.ids.length-6} more</div>`:''}</div><div class="inky-btns"><button type="button" class="btn-out" data-inky-show="${esc(tr.key)}">Show them on the board</button><button type="button" class="btn-primary" data-inky-jira="${esc(tr.key)}">Open a Jira ticket and link them</button></div></div>`).join('');
+}
+function inkyHealthHtml(){
+  const list=inkyClientHealth().filter(h=>h.level!=='good');
+  const all=inkyClientHealth();
+  if(!list.length)return `<p class="inky-muted">All ${all.length} active clients look healthy. 💚</p>`;
+  return `<p class="inky-muted">Scored from open tickets, overdue SLAs, re-opens, unhappy emails and how often they write. Below 50 is at risk.</p>`+list.slice(0,25).map(h=>`<div class="inky-health inky-health-${h.level}"><div class="inky-health-score">${h.score}</div><div class="inky-health-body"><strong>${esc(h.company)}</strong><div class="inky-muted">${esc(h.reasons.join(' · '))}${h.csOwner?` · CS: ${esc(h.csOwner)}`:''}</div></div><button type="button" class="btn-out" data-inky-flag="${esc(h.company)}" title="Inky leaves a note on their latest ticket${h.csOwner?' and tags '+esc(h.csOwner):''}">Flag to CS</button></div>`).join('');
+}
+function inkyTeamHtml(){
+  const month=inkyKudosReceived(inkyMonthStart());
+  const ranking=Object.entries(month).sort((a,b)=>b[1]-a[1]);
+  const me=inkyMe();
+  const mine=month[me]||0;
+  const weights=inkyWorkloadWeights();
+  const monthName=new Date().toLocaleDateString('en-GB',{month:'long'});
+  const parts=[];
+  parts.push(`<h3>Team player of ${esc(monthName)}</h3>`);
+  if(ranking.length){
+    const top=ranking[0];
+    parts.push(`<div class="inky-player"><span class="inky-player-badge" style="background:${agentColor(top[0])}">${esc(top[0])}</span><div><strong>${esc(top[0])}</strong> has collected the most thank-yous this month: <strong>${top[1]}</strong> 🙏</div></div>`);
+    if(ranking.length>1)parts.push(`<p class="inky-muted">Also thanked: ${ranking.slice(1,6).map(([a,n])=>`${esc(a)} (${n})`).join(', ')}.</p>`);
+  }else parts.push(`<p class="inky-muted">No thank-yous yet this month. Press 🙏 on a colleague's note when it helped you.</p>`);
+  parts.push(`<p>You have received <strong>${mine}</strong> thank-you${mine===1?'':'s'} this month.</p>`);
+  parts.push(`<h3>Workload right now</h3><div class="inky-load">${SUPPORT_AGENTS.map(a=>{const w=weights[a]||{level:'ok',High:0,Medium:0,Low:0};const f=agentFocusUntil(a);return `<div class="inky-load-row"><span class="inky-load-name" style="--agent-accent:${agentColor(a)}">${esc(a)}</span><span class="ilp-level ilp-${w.level}">${{ok:'Comfortable',busy:'Busy',heavy:'Heavy'}[w.level]}</span><span class="inky-muted">${w.High} high · ${w.Medium} medium · ${w.Low} low${isAgentOff(a)?' · off':''}${f?' · 🎧 focusing':''}</span></div>`;}).join('')}</div>`);
+  return parts.join('');
+}
+function inkyUpdateBadge(){
+  const badge=document.getElementById('inky-badge');
+  if(!badge)return;
+  const n=inkyTrends().length+inkyClientHealth().filter(h=>h.level==='risk').length;
+  badge.textContent=n>9?'9+':n;
+  badge.style.display=n?'flex':'none';
+}
+document.addEventListener('click',e=>{if(e.target.closest('#inky-btn')){e.preventDefault();inkyOpenHub();}});
+// The brief opens by itself once a day, the first time the board is ready.
+let inkyBriefChecked=false;
+function inkyMaybeShowBrief(){
+  if(inkyBriefChecked||!currentSessionUser||!allTickets.length)return;
+  inkyBriefChecked=true;
+  const me=inkyMe();
+  if(inkyStore('inky_brief_seen','')===inkyDayKey()+'|'+me)return;
+  if(inkyStore('inky_brief_auto','on')==='off')return;
+  setTimeout(()=>{if(!anyModalOpen())inkyOpenHub('brief');},1200);
+}
+// Remember when this person last had the board open, for "new since last time".
+setInterval(()=>{const me=inkyMe();if(me)inkyStoreSet('inky_last_visit_'+me,Date.now());},5*60000);
+window.addEventListener('beforeunload',()=>{const me=inkyMe();if(me)inkyStoreSet('inky_last_visit_'+me,Date.now());});
+
+/* ---- Ask Inky (inside a ticket) ----------------------------------------------- */
+let inkyTemplatesCache=null;
+async function inkyTemplates(){
+  if(inkyTemplatesCache&&Date.now()-inkyTemplatesCache.at<5*60000)return inkyTemplatesCache.list;
+  try{const r=await fetch('/api/templates',{credentials:'include'});const out=r.ok?await r.json():null;inkyTemplatesCache={at:Date.now(),list:Array.isArray(out?.templates)?out.templates:[]};}
+  catch(_){inkyTemplatesCache={at:Date.now(),list:[]};}
+  return inkyTemplatesCache.list;
+}
+function inkyCloseAsk(){const el=document.getElementById('inky-ask');if(el){el.hidden=true;el.innerHTML='';el.dataset.ticket='';}document.getElementById('em-inky-btn')?.classList.remove('active');}
+async function inkyOpenAsk(id){
+  const el=document.getElementById('inky-ask');
+  if(!el)return;
+  if(!el.hidden&&el.dataset.ticket===id){inkyCloseAsk();return;}
+  el.hidden=false;el.dataset.ticket=id;
+  document.getElementById('em-inky-btn')?.classList.add('active');
+  const t=allTickets.find(x=>x.id===id);
+  const mood=inkyMood(id);
+  const health=inkyHealthFor(id);
+  const moodHtml=mood.level==='calm'?'<span class="inky-chip good">Calm tone</span>':`<span class="inky-chip ${mood.level==='angry'?'bad':'warn'}">${mood.level==='angry'?'Sounds very unhappy':'Sounds unhappy'}</span> <span class="inky-muted">${esc(mood.reasons.join(', '))}</span>`;
+  const healthHtml=health?`<span class="inky-chip ${health.level==='risk'?'bad':health.level==='watch'?'warn':'good'}">${esc(health.company)}: ${health.score}/100</span> <span class="inky-muted">${esc(health.reasons.join(' · ')||'no worries')}</span>`:'';
+  el.innerHTML=`<div class="inky-ask-head"><span class="inky-title-face" aria-hidden="true">&#128025;</span><strong>Inky's read</strong><button type="button" class="inky-ask-close" aria-label="Close" data-inky-ask-close>&times;</button></div>
+    <div class="inky-ask-row">${moodHtml}</div>${healthHtml?`<div class="inky-ask-row">${healthHtml}</div>`:''}
+    <div class="inky-ask-sec"><h4>Similar tickets and how they were solved</h4><div id="inky-ask-similar" class="inky-muted"><span class="spinner-sm"></span> Looking…</div></div>
+    <div class="inky-ask-sec"><h4>Suggested reply template</h4><div id="inky-ask-tpl" class="inky-muted"><span class="spinner-sm"></span> Looking…</div></div>
+    <div class="inky-ask-sec"><h4>Handover summary</h4><pre class="inky-handover">${esc(inkyHandoverText(id,'',agentIdentityCode(ticketAssignee[id])||'next agent').replace(/^Handover to [^.]+\.\n/,''))}</pre></div>`;
+  el.querySelector('[data-inky-ask-close]').addEventListener('click',inkyCloseAsk);
+  // Similar tickets (the server's lookup over the ticket history).
+  fetch(`/api/tickets/${encodeURIComponent(id)}/similar?limit=4`,{credentials:'include'}).then(r=>r.ok?r.json():null).then(out=>{
+    const box=document.getElementById('inky-ask-similar');
+    if(!box||el.dataset.ticket!==id)return;
+    const rows=Array.isArray(out?.rows)?out.rows:[];
+    if(!rows.length){box.textContent='Nothing similar in the history yet.';return;}
+    box.classList.remove('inky-muted');
+    box.innerHTML=rows.map(r=>`<div class="inky-sim"><div class="inky-sim-head"><button type="button" class="inky-link" data-inky-sim="${esc(r.externalId||'')}">${esc(r.ticketNumber||'')}</button> ${esc(r.subject)} <span class="inky-muted">· ${esc(r.company)} · ${esc(r.status==='res'?'resolved':'open')}${r.agent?' · '+esc(r.agent):''}</span></div>${r.lastNote?`<div class="inky-sim-note">"${esc(r.lastNote.text.slice(0,240))}${r.lastNote.text.length>240?'…':''}" <span class="inky-muted">- ${esc(r.lastNote.by)}</span></div>`:''}</div>`).join('');
+    box.querySelectorAll('[data-inky-sim]').forEach(b=>b.addEventListener('click',()=>{const other=allTickets.find(x=>x.id===b.dataset.inkySim);if(other)openEmailModal(other);else showToast('That ticket is no longer on the board','warn');}));
+  }).catch(()=>{const box=document.getElementById('inky-ask-similar');if(box)box.textContent='Could not look up similar tickets.';});
+  // Template: best word overlap with the ticket's subject, summary and type.
+  inkyTemplates().then(list=>{
+    const box=document.getElementById('inky-ask-tpl');
+    if(!box||el.dataset.ticket!==id)return;
+    const st=SUBTYPE_BY_ID[ticketSubtype[id]||''];
+    const want=new Set(inkyTokens(`${inkyTicketText(t)} ${ticketCategory[id]||''} ${st?.label||''}`));
+    const scored=list.map(tp=>{const words=inkyTokens(`${tp.name} ${tp.name} ${tp.body}`);const hit=words.filter(w=>want.has(w)).length;return{tp,score:hit/Math.sqrt(words.length+1)};}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,2);
+    if(!scored.length){box.textContent=list.length?'No template matches this ticket well.':'There are no templates yet.';return;}
+    box.classList.remove('inky-muted');
+    box.innerHTML=scored.map(({tp})=>`<div class="inky-tpl"><div><strong>${esc(tp.name)}</strong><div class="inky-muted inky-tpl-body">${esc(String(tp.body||'').slice(0,160))}${String(tp.body||'').length>160?'…':''}</div></div><button type="button" class="btn-out" data-inky-tpl="${esc(tp.id)}">Use in reply</button></div>`).join('');
+    box.querySelectorAll('[data-inky-tpl]').forEach(b=>b.addEventListener('click',()=>{
+      const tp=list.find(x=>String(x.id)===b.dataset.inkyTpl);if(!tp)return;
+      document.getElementById('em-reply-open')?.click();
+      setTimeout(()=>{const ta=document.getElementById('em-reply-body');if(!ta)return;ta.value=String(tp.body||'')+(ta.value?'\n\n'+ta.value:'');ta.focus();ta.dispatchEvent(new Event('input',{bubbles:true}));},50);
+    }));
+  });
+}
+document.addEventListener('click',e=>{if(e.target.closest('#em-inky-btn')&&emCurrentTicket){e.preventDefault();inkyOpenAsk(emCurrentTicket.id);}});
+
+/* ---- Keep Inky's bits fresh as the board redraws --------------------------------- */
+let inkyBadgeAt=0;
+function inkyAfterRender(){
+  inkyRenderPulse();
+  if(Date.now()-inkyBadgeAt>20000){inkyBadgeAt=Date.now();inkyUpdateBadge();}
+  inkyMaybeShowBrief();
+}
+
 const SEARCH_TOOL='mcp__5e170d94-d04a-4d6f-be72-371547a2bf8b__outlook_email_search';
 const READ_TOOL='mcp__5e170d94-d04a-4d6f-be72-371547a2bf8b__read_resource';
 const HS_SEARCH='mcp__d3a4e2ad-3765-4c9a-b998-9479d5f47680__search_crm_objects';
@@ -10236,7 +10923,9 @@ function seededUnit(seed){
 // agents more than 8 hours from the client are left out (see the client time
 // zone rule).
 function fallbackSupportOwner(id,tz){
-  const pool=SUPPORT_AGENTS.filter(a=>a!==FALLBACK_SUPPORT_OWNER&&!isAgentOff(a)&&!agentTooFarFromClient(a,tz));
+  // Focus mode keeps an agent out of the pool; if everyone is focusing, the
+  // usual fallbacks below still find someone.
+  const pool=SUPPORT_AGENTS.filter(a=>a!==FALLBACK_SUPPORT_OWNER&&!isAgentOff(a)&&!agentTooFarFromClient(a,tz)&&!agentFocusUntil(a));
   if(!pool.length){
     // Everyone but SGU is off (or SGU is the only one left on the roster): SGU
     // takes it if available, then whoever else is in, by fewest open tickets.
@@ -10281,7 +10970,8 @@ function fallbackSupportOwner(id,tz){
 // when the client names or copies them (see the client time zone rule).
 function defaultSupportAgentForTicket(emailObj,id){
   const tz=clientTimeZoneForTicket(id,emailObj);
-  const available=a=>!isAgentOff(a)&&!agentTooFarFromClient(a,tz);
+  // Someone in Focus mode is in, but not taking new work for now.
+  const available=a=>!isAgentOff(a)&&!agentTooFarFromClient(a,tz)&&!agentFocusUntil(a);
   const named=supportAgentNamedInEmail(emailObj);
   if(named&&available(named))return named;
   return supportAgentsTaggedInEmail(emailObj).find(available)||fallbackSupportOwner(id,tz);
@@ -11467,7 +12157,7 @@ function buildStatePayload(reason){
     allTickets,
     seenIds:Object.keys(seen),
     ticketState,ticketStageTouchedAt,ticketAssigneeTouchedAt,ticketAssigneeBy,ticketHasNewReply,ticketResolutionMeta,ticketArchived,ticketPriority,ticketCategory,ticketSubtype,ticketAssignee,ticketAssignmentMode,manualSupportOverride,manualCSOverride,ticketCSTouchedAt,ticketCSOwner,ticketComments,ticketClientEmail,ticketCreatedAt,ticketCreatedBy,ticketNumbers,ticketNumberCounter,ticketJira,ticketDuplicateOf,ticketHubspotId,
-    ticketSnooze,ticketSlaResetAt,ticketSendBackAlerts,ticketReopenedAt,ticketReopenRequests,ticketMetaTouchedAt,wipLimits,savedViews,
+    ticketSnooze,ticketSlaResetAt,ticketSendBackAlerts,ticketReopenedAt,ticketReopenRequests,ticketMetaTouchedAt,noteKudos,agentFocus,wipLimits,savedViews,
     spamSenders:[...spamSenders],hsCache,domainCompanyCache,readMentions:[...readMentions],jiraAlerts,readJiraAlerts:[...readJiraAlerts],alertReads,jiraStatusSnapshot,companyCustomProps,companyProfiles,companiesViewType,companyNetworkCache,companyFilters,coOwnerMappings,actionHistory,
     _meta:{clientSavedAt:now,clientVersion:stateVersion,clientId:LIVE_CLIENT_ID}
   };
@@ -11666,6 +12356,9 @@ function ticketMatchesNumberQuery(ticket,query=activeTicketNumber){
   const q=String(query||'').trim().toLowerCase();
   if(!q)return true;
   const raw=String(ensureTicketNumber(id));
+  // A list of numbers ("#0123 #0456", as Inky's trends use) matches any of them.
+  const listed=q.split(/[\s,;]+/).filter(Boolean);
+  if(listed.length>1&&listed.every(p=>/^#?\d+$/.test(p)))return listed.some(p=>Number(p.replace('#',''))===Number(raw));
   const pretty=ticketDisplayNumber(id).toLowerCase();
   const cleaned=q.replace(/\s+/g,'');
   const jiraKey=canonicalJiraKey(ticketJira[id]||'').toLowerCase();
@@ -11825,7 +12518,7 @@ function liveSyncTargets(){
     manualSupportOverride,manualCSOverride,ticketCSTouchedAt,ticketPriority,ticketCategory,ticketSubtype,
     ticketJira,ticketDuplicateOf,ticketHubspotId,ticketArchived,ticketResolutionMeta,ticketHasNewReply,
     ticketNumbers,ticketComments,ticketCreatedBy,ticketSnooze,ticketSlaResetAt,ticketSendBackAlerts,ticketReopenedAt,ticketVelmaBug,ticketSlaHold,ticketReopenRequests,
-    ticketMetaTouchedAt,ticketTakenAlerts,supportTakeLog};
+    ticketMetaTouchedAt,ticketTakenAlerts,supportTakeLog,noteKudos,agentFocus};
 }
 function setLiveIndicator(state,detail){
   const el=document.getElementById('live-indicator');
@@ -11884,6 +12577,7 @@ function applyBoardPatch(p){
     if(!map)return;
     const id=String(c.id);
     // Somebody just took one of my tickets: say so now, not only in My Alerts.
+    if(c.field==='noteKudos')inkyOnKudosPatch(id,c.value);
     if(c.field==='ticketTakenAlerts'&&c.value&&!(id in ticketTakenAlerts)){
       const me=agentIdentityCode(currentUser());
       if(me&&agentIdentityCode(c.value.from)===me&&agentIdentityCode(c.value.to)!==me){
@@ -12155,6 +12849,8 @@ async function loadState(){
       }
     });
   }
+  // Inky's thank-yous and Focus mode, refilled in place (live sync holds the references).
+  [[noteKudos,s.noteKudos],[agentFocus,s.agentFocus]].forEach(([map,incoming])=>{if(incoming&&typeof incoming==='object'&&!Array.isArray(incoming)){Object.keys(map).forEach(k=>{if(!(k in incoming))delete map[k];});Object.assign(map,incoming);}});
   if(s.ticketTakenAlerts&&typeof s.ticketTakenAlerts==='object'){Object.keys(ticketTakenAlerts).forEach(k=>{if(!(k in s.ticketTakenAlerts))delete ticketTakenAlerts[k];});Object.assign(ticketTakenAlerts,s.ticketTakenAlerts);}
   if(s.supportTakeLog&&typeof s.supportTakeLog==='object'){Object.keys(supportTakeLog).forEach(k=>delete supportTakeLog[k]);Object.assign(supportTakeLog,s.supportTakeLog);}
   mergeAssignmentFromServerState(s);
@@ -12735,7 +13431,8 @@ function getSLAStatus(id){
   }
   const pct=remaining/slaMs;
   const cls=pct>0.5?'sla-ok':pct>0.25?'sla-warn':'sla-urgent';
-  return{text:fmtDuration(remaining)+' left',cls,overdue:false,wallText,shiftText,shiftMs:elapsed,resetAt};
+  // usedPct and remainingMs feed Inky's early warning (75% of the SLA used).
+  return{text:fmtDuration(remaining)+' left',cls,overdue:false,wallText,shiftText,shiftMs:elapsed,resetAt,usedPct:elapsed/slaMs,remainingMs:remaining,slaMs};
 }
 function slaTooltip(status){
   if(!status)return'';
@@ -17960,18 +18657,22 @@ function classifySubtype(e){const t=normalizeForClassification((e.subject||'')+'
 function autoAssignNew(tickets){tickets.forEach(t=>{if(ticketAssignee[t.id]||ticketCategory[t.id]==='Spam'||isArchivedTicket(t.id))return;ensureSupportAssignmentForTicket(t.id,t.email);});}
 function updateWorkload(){
   const load = openWorkloadByAgent();
+  // Only agents still on the Support roster: someone removed in Manage Users
+  // drops off the bar. The preferred order is kept for those who remain.
+  const PREFERRED_ORDER=['ZIO','SGU','SHE','JBA','RMD','SFA'];
   const displayOrder = [
-    'ZIO',
-    'SGU',
-    'SHE',
-    'JBA',
-    'RMD',
-    'SFA',
-    ...SUPPORT_AGENTS.filter(a=>!['ZIO','SGU','SHE','JBA','RMD','SFA'].includes(a))
+    ...PREFERRED_ORDER.filter(a=>SUPPORT_AGENTS.includes(a)),
+    ...SUPPORT_AGENTS.filter(a=>!PREFERRED_ORDER.includes(a))
   ];
+  // Weighted by priority, so 4 High tickets read heavier than 6 Low ones.
+  const weights=inkyWorkloadWeights();
   document.getElementById('workload-bar').innerHTML = displayOrder.map(a=>{
     const off=isAgentOff(a);
-    return `<div class="agent-pill${off?' is-off':''}" style="--agent-accent:${agentColor(a)}" title="${esc(a)}${off?` - ${esc(agentLeaveText(a))}`:''} - ${load[a]||0} open. Click to manage availability." data-availability-open="${esc(a)}">${a}<span class="cnt">${load[a]||0}</span></div>`;
+    const w=weights[a]||{level:'ok',weight:0,High:0,Medium:0,Low:0};
+    const focus=agentFocusUntil(a);
+    const levelText={ok:'Comfortable',busy:'Busy',heavy:'Heavy'}[w.level];
+    const focusText=focus?` - focusing until ${new Date(focus).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}, auto-assign skips them`:'';
+    return `<div class="agent-pill load-${w.level}${off?' is-off':''}${focus?' is-focus':''}" style="--agent-accent:${agentColor(a)}" title="${esc(a)}${off?` - ${esc(agentLeaveText(a))}`:''} - ${load[a]||0} open (${w.High} high, ${w.Medium} medium, ${w.Low} low): ${levelText}${focusText}. Click the number to see what is heavy, the name to manage availability." data-availability-open="${esc(a)}">${focus?'<span class="pill-focus" aria-hidden="true">&#127911;</span>':''}${a}<span class="cnt" data-inky-load="${esc(a)}">${load[a]||0}</span></div>`;
   }).join('');
 }
 function showToast(msg,cls=''){const t=document.getElementById('toast');t.textContent=msg;t.className='show'+(cls?' '+cls:'');clearTimeout(t._timer);t._timer=setTimeout(()=>{t.className='';},4500);}
@@ -18000,7 +18701,7 @@ async function refreshAgentRosterFromServer(){
     if(!applyAgentRoster(await res.json()))return;
     renderAgentFilterOptions();
     if(typeof fillCreateTicketAgentSelect==='function')fillCreateTicketAgentSelect();
-    renderBoard();
+    updateWorkload();renderBoard();
   }catch(_){}
 }
 setInterval(refreshAgentRosterFromServer,2*60*1000);
@@ -18198,6 +18899,7 @@ function applyTicketAgentSelection(id,previousAgent,selected){
   if(!supportAgent||!assignableSupportAgents().includes(supportAgent))return;
   if(takeLimitBlocks(id,supportAgent)){showToast(takeLimitMessage(takeCountedFrom(id,supportAgent)),'warn');renderBoard();return;}
   noteLocalTake(id,supportAgent);
+  const handoverFrom=ticketAssignee[id]||'';
   if(!ticketCSOwner[id]&&!manualCSOverride[id]){
     const cs=currentUserCSAgent();
     if(cs)ticketCSOwner[id]=cs;
@@ -18207,6 +18909,7 @@ function applyTicketAgentSelection(id,previousAgent,selected){
   // another tab is about to save.
   setTicketAssignee(id,supportAgent);
   manualSupportOverride[id]=true;
+  inkyHandoverNote(id,handoverFrom,supportAgent);
   saveState('manual_agent_dropdown');
   updateWorkload();
   renderBoard();
@@ -19286,7 +19989,7 @@ function makeCard(ticket,isNew=false){
       <button class="com-btn${comments.length?' has-comments':''}" data-inline-toggle="${id}">${unreadMentions?`&#128276; `:''}Notes${comments.length?` <span class="com-badge">${comments.length}</span>`:''}</button>
     </div>
     <div class="card-row1">
-      <div class="card-title">${isReopenedTicket(id)?`<span class="reopened-badge" title="The client replied on this ticket's email loop after it was closed - re-opened ${esc(fmtDate(new Date(ticketReopenedAt[id]).toISOString()))}">Re-opened ticket</span> `:''}${ticket.isManual?'<span class="manual-badge">Manual</span> ':''}${esc(trView?trView.subject:(email.subject||'(no subject)'))}</div>
+      <div class="card-title">${inkyMoodBadgeHtml(id)}${isReopenedTicket(id)?`<span class="reopened-badge" title="The client replied on this ticket's email loop after it was closed - re-opened ${esc(fmtDate(new Date(ticketReopenedAt[id]).toISOString()))}">Re-opened ticket</span> `:''}${ticket.isManual?'<span class="manual-badge">Manual</span> ':''}${esc(trView?trView.subject:(email.subject||'(no subject)'))}</div>
       <button class="pbadge pb-${priority}" data-pr="${id}">${priority}</button>
     </div>
     <div class="card-summary">${esc(trView?trView.summary:(email.summary||'No preview.'))}</div>
@@ -19934,13 +20637,23 @@ const COL_EMPTY_ICONS={new:'📥',inp:'🛠️',wus:'⏳',dft:'🧪',wct:'💬',
 
 // Every filter the board applies, in one place, so the flat board and the
 // swimlane board can never disagree about what is on screen.
-function ticketPassesBoardFilters(t,agentFilter){
-  if(ticketCategory[t.id]==='Spam')return false;
+function ticketPassesBoardFilters(t,agentFilter,opts={}){
   // My resolved reaches past the archive and the retention window on purpose -
   // that is the whole point of it - so those two checks stand down for it.
-  if(showMyResolved){if(!ticketIsMyResolved(t))return false;}
-  else if(isArchivedTicket(t.id))return false;
-  if(!ticketVisibleToCurrentUser(t))return false;
+  //
+  // The list itself is the KPI's, already scoped to this person on the
+  // server by the database's assignee / CS owner. Re-checking it against the
+  // board's own spam mark, assignee and agent dropdown is what made agents
+  // find fewer tickets here than their KPI counted: a ticket reassigned on
+  // the board since the snapshot, or marked differently, silently fell out.
+  if(showMyResolved){
+    if(!ticketIsMyResolved(t))return false;
+    if(opts.idsOnly)return true;
+  }else{
+    if(ticketCategory[t.id]==='Spam')return false;
+    if(isArchivedTicket(t.id))return false;
+    if(!ticketVisibleToCurrentUser(t))return false;
+  }
   // A snoozed ticket is off the board. The Snoozed chip inverts that and shows
   // only what is sleeping, the same way the Overdue chip works.
   if(!showMyResolved){
@@ -19949,7 +20662,9 @@ function ticketPassesBoardFilters(t,agentFilter){
   }
   const p=ticketPriority[t.id]||t.priority;
   if(activeP!=='all'&&p!==activeP)return false;
-  if(!ticketMatchesAgentFilter(t,agentFilter))return false;
+  // An admin's Resolved list is the whole team's, so their agent dropdown
+  // still narrows it; anyone else's list is already just their own.
+  if((!showMyResolved||currentUserIsAdmin())&&!ticketMatchesAgentFilter(t,agentFilter))return false;
   if(activeCompany!=='all'){const ce=ticketClientEmail[t.id];const hs=ce?hsCache[ce]:null;if(!hs||hs.companyName!==activeCompany)return false;}
   if(activeLanguage!=='all'&&ticketLangInfo(t.id)?.code!==activeLanguage)return false;
   if(activeJira&&!ticketJira[t.id])return false; // Jira filter
@@ -20239,7 +20954,7 @@ async function bulkAssign(agent){
   if(overLimit)showToast(takeLimitMessage()+` - ${overLimit} skipped`,'warn');
   if(!allowed.length)return showToast('You cannot reassign any of the selected tickets','warn');
   const before=captureTicketState(allowed,['assignee']);
-  allowed.forEach(id=>setTicketAssignee(id,code,Date.now(),'bulk'));
+  allowed.forEach(id=>{const from=ticketAssignee[id]||'';setTicketAssignee(id,code,Date.now(),'bulk');inkyHandoverNote(id,from,code);});
   pushUndo(`Assigned ${allowed.length} ticket${allowed.length===1?'':'s'} to ${code}`,()=>restoreTicketState(before,['assignee']));
   if(allowed.length<all.length)showToast(`${all.length-allowed.length} skipped - not yours to reassign`);
   clearSelection();renderActiveView();
@@ -20461,6 +21176,12 @@ const KEY_HELP=[
   ['1 - 6','Move selection (or focused card) to that column'],
   ['s','Snooze until tomorrow'],
   ['e','Archive'],
+  ['m','Assign the focused ticket to me'],
+  ['r','Reply to the focused ticket'],
+  ['i','Ask Inky about the focused ticket'],
+  ['b','Inky\'s brief'],
+  ['f','Focus mode on / off (auto-assign skips you)'],
+  ['/','Search by ticket number'],
   ['Escape','Clear the selection'],
   ['Ctrl/Cmd + K','Command palette'],
   ['Ctrl/Cmd + Z','Undo the last change'],
@@ -20537,7 +21258,37 @@ document.addEventListener('keydown',async e=>{
     e.preventDefault();
     targets.forEach(id=>selectedTickets.add(id));
     await bulkArchive();
+    return;
   }
+  if(key==='m'){
+    const ticket=focusedTicket();
+    if(!ticket)return;
+    e.preventDefault();
+    const me=agentIdentityCode(currentUser());
+    if(!assignableSupportAgents().includes(me))return showToast('Only support agents can take tickets','warn');
+    if(agentIdentityCode(ticketAssignee[ticket.id])===me)return showToast('Already yours');
+    applyTicketAgentSelection(ticket.id,ticketAssignee[ticket.id]||'',me);
+    return;
+  }
+  if(key==='r'){
+    const ticket=focusedTicket();
+    if(!ticket)return;
+    e.preventDefault();
+    await openEmailModal(ticket);
+    document.getElementById('em-reply-open')?.click();
+    return;
+  }
+  if(key==='i'){
+    const ticket=focusedTicket();
+    if(!ticket)return;
+    e.preventDefault();
+    await openEmailModal(ticket);
+    inkyOpenAsk(ticket.id);
+    return;
+  }
+  if(key==='b'){e.preventDefault();inkyOpenHub('brief');return;}
+  if(key==='f'){e.preventDefault();inkyToggleFocus();return;}
+  if(key==='/'){e.preventDefault();const box=document.getElementById('ticket-number-filter');box?.focus();box?.select?.();return;}
 });
 
 // One malformed ticket used to take the whole render with it: the columns are
@@ -20601,7 +21352,7 @@ function renderBoard(){
     STAGES.forEach(col=>{
       const column=document.querySelector('.col-'+col);
       column.style.display=(activeStage!=='all'&&activeStage!==col)?'none':'';
-      const tickets=visible.filter(t=>normalizeTicketStage(ticketState[t.id]||'new')===col);
+      const tickets=inkyMoodFirst(visible.filter(t=>normalizeTicketStage(ticketState[t.id]||'new')===col));
       const el=document.getElementById('col-'+col);
       el.innerHTML='';
       if(!tickets.length)el.innerHTML=`<div class="empty"><div class="empty-icon">${COL_EMPTY_ICONS[col]}</div>No tickets</div>`;
@@ -20610,7 +21361,40 @@ function renderBoard(){
     });
   }
 
-  updateWorkload();updateSpamBadge();updateArchiveBadge();updateJiraBadge();updateSnoozeBadge();updateMyResolvedBadge();updateWipWarning();renderBoardFilterNotice(visible.length);renderSelectionBar();
+  updateWorkload();updateSpamBadge();updateArchiveBadge();updateJiraBadge();updateSnoozeBadge();updateMyResolvedBadge();updateWipWarning();renderBoardFilterNotice(visible.length);renderMyResolvedNotice(visible.length);renderSelectionBar();
+  inkyAfterRender();
+}
+
+/* My resolved, accounted for. The badge is the KPI figure; this says where
+   every one of those tickets is, so nothing is silently missing: on the
+   board, hidden by a filter (with a way to clear it), no longer held by the
+   board (listed right here), or a hand credit with no ticket behind it. */
+function renderMyResolvedNotice(visibleCount){
+  const el=document.getElementById('my-resolved-notice');
+  if(!el)return;
+  if(!showMyResolved||viewMode!=='board'){el.style.display='none';el.innerHTML='';return;}
+  el.style.display='';
+  if(!myResolvedLoadedAt){el.innerHTML='<span class="spinner-sm"></span> Loading your resolved tickets from the KPIs…';return;}
+  const onBoard=new Set(allTickets.map(t=>String(t.id)));
+  const known=allTickets.filter(t=>ticketPassesBoardFilters(t,'all',{idsOnly:true}));
+  const hiddenByFilters=Math.max(0,known.length-visibleCount);
+  const offBoard=myResolvedRows.filter(r=>!r.externalId||!onBoard.has(String(r.externalId)));
+  const ticketCount=myResolvedRows.length;
+  const parts=[`<strong>${visibleCount}</strong> shown`];
+  if(hiddenByFilters)parts.push(`<strong>${hiddenByFilters}</strong> hidden by your filters`);
+  if(offBoard.length)parts.push(`<strong>${offBoard.length}</strong> no longer on the board (listed below)`);
+  if(myResolvedCredits)parts.push(`<strong>${myResolvedCredits}</strong> hand credit${myResolvedCredits===1?'':'s'} (counted, no ticket to show)`);
+  const asOf=myResolvedAsOf?` as of ${new Date(myResolvedAsOf).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`:'';
+  const fmt=d=>d?new Date(d).toLocaleDateString([],{day:'2-digit',month:'short',year:'numeric'}):'-';
+  const offList=offBoard.slice().sort((a,b)=>new Date(b.resolvedAt||0)-new Date(a.resolvedAt||0)).map(r=>
+    `<li><span class="mrn-num">${esc(r.number||'-')}</span><span class="mrn-subj">${esc(r.subject||'(no subject)')}</span><span class="mrn-co">${esc(r.company||r.sender||'')}</span><span class="mrn-date">${esc(fmt(r.resolvedAt))}</span></li>`).join('');
+  el.innerHTML=`<div class="mrn-head"><span>Your KPIs count <strong>${ticketCount+myResolvedCredits}</strong> resolved${esc(asOf)}: ${parts.join(' · ')}.</span>${hiddenByFilters?'<button type="button" data-mrn-clear>Show all of them</button>':''}<button type="button" data-mrn-refresh title="Fetch the latest list">Refresh</button></div>`
+    +(offBoard.length?`<details class="mrn-off"><summary>${offBoard.length} resolved ticket${offBoard.length===1?'':'s'} no longer on the board</summary><ul>${offList}</ul></details>`:'');
+  el.querySelector('[data-mrn-clear]')?.addEventListener('click',()=>{
+    activeP='all';activeCompany='all';activeStage='all';activeLanguage='all';activeSLA=false;activeJira=false;activeTicketNumber='';
+    syncFilterControlsToState();saveLastWorkspaceSession();renderBoard();
+  });
+  el.querySelector('[data-mrn-refresh]')?.addEventListener('click',()=>{void loadMyResolved(true);});
 }
 
 /* Swimlanes.
@@ -20653,7 +21437,7 @@ function renderLaneBoard(visible){
     if(!collapsed){
       STAGES.forEach(col=>{
         if(activeStage!=='all'&&activeStage!==col)return;
-        const colTickets=tickets.filter(t=>normalizeTicketStage(ticketState[t.id]||'new')===col);
+        const colTickets=inkyMoodFirst(tickets.filter(t=>normalizeTicketStage(ticketState[t.id]||'new')===col));
         const column=document.createElement('div');
         column.className='column col-'+col+' swimlane-col';
         const limit=columnWipLimit(col);
@@ -20679,6 +21463,10 @@ function renderLaneBoard(visible){
    board's own assignee and stage, no launch cut-off, no hand credits, live
    where the dashboard is a checkpoint snapshot. It moves when the KPIs do. */
 let myResolvedIds=new Set();
+// The KPI's own rows ({externalId,number,subject,company,resolvedAt,...}), so
+// a ticket the board no longer holds can still be listed.
+let myResolvedRows=[];
+let myResolvedCredits=0;
 let myResolvedTotal=0;
 let myResolvedAsOf='';
 let myResolvedLoadedAt=0;
@@ -20694,6 +21482,8 @@ function loadMyResolved(force){
       if(!data?.ok)return;
       myResolvedIds=new Set((data.externalIds||[]).map(String));
       myResolvedTotal=Number(data.total)||0;
+      myResolvedRows=Array.isArray(data.rows)?data.rows:[];
+      myResolvedCredits=Number(data.credits)||0;
       myResolvedAsOf=data.asOf||'';
       myResolvedLoadedAt=Date.now();
       updateMyResolvedBadge();
@@ -20801,7 +21591,8 @@ function renderBoardFilterNotice(visibleCount){
   // renderBoard() is called from the spam and archive views so the board is
   // correct when somebody comes back to it; the notice belongs to the board
   // and must not appear over one of those lists.
-  const labels=(visibleCount>0||viewMode!=='board')?[]:activeBoardFilterLabels();
+  // My resolved has its own notice, which accounts for every ticket.
+  const labels=(visibleCount>0||viewMode!=='board'||showMyResolved)?[]:activeBoardFilterLabels();
   const total=labels.length?boardTicketCountWithoutFilters():0;
   if(!labels.length||!total){el.style.display='none';el.innerHTML='';return;}
   el.style.display='';
@@ -21786,7 +22577,9 @@ function renderEmContext(){
     if(takeLimitBlocks(id,agent))return showToast(takeLimitMessage(takeCountedFrom(id,agent)),'warn');
     noteLocalTake(id,agent);
     const before=captureTicketState([id],['assignee']);
+    const handoverFrom=ticketAssignee[id]||'';
     setTicketAssignee(id,agent,Date.now(),source);
+    inkyHandoverNote(id,handoverFrom,agent);
     // Same as the card's agent menu: a person's pick, so auto-assign keeps off it.
     if(source==='manual'){ticketAssignmentMode[id]='support';manualSupportOverride[id]=true;}
     pushUndo(`Assigned ${ticketDisplayNumber(id)} to ${agent}`,()=>restoreTicketState(before,['assignee']));
@@ -23381,6 +24174,7 @@ async function openEmailModal(ticket){
   // Opening the ticket is what reads a "Jira resolved" alert and stops the glow.
   markJiraResolvedReadForTicket(id);
   emCurrentTicket=ticket;
+  inkyCloseAsk();
   notesPanelOnTicket(ticket);
   emResetReply(ticket);
   // "Seen before" is the panel worth paying for up front - it is the one that
@@ -23679,7 +24473,7 @@ el.innerHTML=cs.map((c,ci)=>{const day=c.ts?new Date(c.ts).toDateString():'';con
   const body=isEditing
     ?`<div class="comment-edit"><textarea class="compose-textarea comment-edit-input" data-com-edit-input="${ci}">${esc(editing.draft)}</textarea><div class="comment-edit-actions"><button type="button" class="btn-out" data-com-edit-cancel="${ci}">Cancel</button><button type="button" class="btn-primary" data-com-edit-save="${ci}">Save</button></div></div>`
     :`<div class="comment-text${trMark}">${noteTextHtml(shown)}</div>`;
-  return`${dayHtml}<div class="comment-item${mine?' mine':''}${isSys?' system':''}${isAutoNote(c)?' comment-auto':''}">${isAutoNote(c)?noteAvatarHtml(c):`<div class="comment-avatar" style="background:${bg}">${esc(c.author)}</div>`}<div class="comment-bubble"><div class="comment-header"><span class="comment-author">${esc(noteAuthorLabel(c))}</span><span class="comment-time">${fmtTime(c.ts)}</span>${editedHtml}${editBtn}${tagHtml?`<div class="comment-tags">${tagHtml}</div>`:''}</div>${body}</div></div>`;}).join('');
+  return`${dayHtml}<div class="comment-item${mine?' mine':''}${isSys?' system':''}${isAutoNote(c)?' comment-auto':''}">${isAutoNote(c)?noteAvatarHtml(c):`<div class="comment-avatar" style="background:${bg}">${esc(c.author)}</div>`}<div class="comment-bubble"><div class="comment-header"><span class="comment-author">${esc(noteAuthorLabel(c))}</span><span class="comment-time">${fmtTime(c.ts)}</span>${editedHtml}${editBtn}${inkyKudosHtml(id,c)}${tagHtml?`<div class="comment-tags">${tagHtml}</div>`:''}</div>${body}</div></div>`;}).join('');
 if(editing){el.scrollTop=keepScroll;const input=el.querySelector('[data-com-edit-input]');if(input&&editing.focus){editing.focus=false;input.focus();input.setSelectionRange(input.value.length,input.value.length);input.scrollIntoView({block:'nearest'});}}
 else el.scrollTop=el.scrollHeight;}
 /* Notes are plain text. Links in them are made clickable, with a copy button
@@ -23956,7 +24750,8 @@ function getAlertFeed(user=currentUser()){
   const jiraFeed=getJiraAlerts(user).map(alert=>({type:'jira',ticketId:alert.ticketId,ticket:allTickets.find(t=>t.id===alert.ticketId)||null,key:alert.key,alert,ts:Number(alert.ts||0),isUnread:!isAlertRead(alert.key,user)}));
   const sendBackFeed=getSendBackAlerts(user).map(({ticketId,entry,key})=>({type:'sendback',ticketId,ticket:allTickets.find(t=>t.id===ticketId)||null,key,entry,ts:Number(entry.at||0),isUnread:!isAlertRead(key,user)}));
   const takenFeed=getTakenAlerts(user).map(({ticketId,entry,key})=>({type:'taken',ticketId,ticket:allTickets.find(x=>x.id===ticketId)||null,key,entry,ts:Number(entry.at||0),isUnread:!isAlertRead(key,user)}));
-  return [...mentionFeed,...jiraFeed,...sendBackFeed,...takenFeed].sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const slaFeed=inkySlaWarnings(user).map(w=>({type:'sla',ticketId:w.id,ticket:w.ticket,key:w.key,warn:w,ts:w.ts,isUnread:!isAlertRead(w.key,user)}));
+  return [...mentionFeed,...jiraFeed,...sendBackFeed,...takenFeed,...slaFeed].sort((a,b)=>(b.ts||0)-(a.ts||0));
 }
 function updateMentionsBadge(){const u=getAlertFeed(currentUser()).filter(x=>x.isUnread).length+dismissedPendingReopenCount();const badge=document.getElementById('mentions-badge');const btn=document.getElementById('mentions-btn');if(u>0){badge.textContent=u>99?'99+':u;badge.style.display='flex';btn.classList.add('has-mentions');}else{badge.style.display='none';btn.classList.remove('has-mentions');}}
 function markAlertFeedReadForTicket(ticketId,user=currentUser()){let changed=false;getAlertFeed(user).filter(x=>x.ticketId===String(ticketId)).forEach(x=>{if(markAlertRead(x.key,user))changed=true;});if(changed){saveReads();updateMentionsBadge();}}
@@ -23969,6 +24764,7 @@ const openItem=(key,ticket,open)=>{if(markAlertRead(key,me))saveReads();document
 feed.forEach(item=>{const ticket=item.ticket||allTickets.find(t=>t.id===item.ticketId)||null;const card=document.createElement('div');card.className='mention-card unread';const ttl=ticket?.email?.subject||'(deleted)';const ce=ticket?ticketClientEmail[ticket.id]:null;const hs=ce?hsCache[ce]:null;const coInfo=hs?.companyName?' · '+hs.companyName+(hs.inferredVia?' ~':''):'';const col=normalizeTicketStage(ticketState[item.ticketId]||'new');const colLabel={new:' New',inp:' In Progress',wus:' Waiting On Us',dft:' Due for test',wct:' Waiting On Contact',res:' Resolved'}[col]||' New';const noLabel=ticket?`<span class="alert-ticket-no">${esc(ticketDisplayNumber(item.ticketId))}</span> `:'';const head=time=>`<div class="mention-card-top"><div><div class="mention-ticket">${noLabel}${esc(ttl)}</div><div style="font-size:12px;color:var(--slate-400);">${colLabel}${coInfo}</div></div><span class="mention-time">${fmtTime(time)}</span></div>`;let opener=openEmailModal;
 if(item.type==='mention'){const {comment}=item;const tagHtml=(comment.tags||[]).filter(t=>t!==CLIENT_TAG).map(t=>`<span class="mention-tag" style="background:${agentColor(t)}">@${t}</span>`).join('');const bg=ALL_AGENTS.includes(comment.author)?agentColor(comment.author):'var(--slate-500)';opener=t=>openComModal(t);card.innerHTML=`${head(comment.ts)}<div class="mention-from"><span class="mention-from-avatar" style="background:${bg}">${esc(comment.author)}</span><strong>${esc(comment.author)}</strong> tagged you</div>${tagHtml?`<div class="mention-tags">${tagHtml}</div>`:''}<div class="mention-comment">${esc(comment.text)}</div><div class="mention-footer"><button class="btn-mention-mark">Mark read</button> ${ticket?`<button class="btn-mention-view">View thread </button>`:''}</div>`;}
 else if(item.type==='sendback'){const {entry}=item;const by=String(entry.by||'CS');card.innerHTML=`${head(entry.at)}<div class="mention-from"><span class="mention-from-avatar" style="background:${ALL_AGENTS.includes(by)?agentColor(by):'var(--rose-600)'}">${esc(by)}</span><strong>${esc(by)}</strong> sent this ticket back from Resolved</div>${entry.note?`<div class="mention-comment">${esc(entry.note)}</div>`:''}<div class="mention-footer"><button class="btn-mention-mark">Mark read</button> ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;}
+else if(item.type==='sla'){const w=item.warn;card.classList.add('sla-early');card.innerHTML=`${head(item.ts)}<div class="mention-from"><span class="mention-from-avatar inky-avatar-sm">&#128025;</span><span><strong>Inky:</strong> ${w.overdue?`the SLA on this ticket has run out (${esc(w.text)})`:`${Math.round(w.usedPct*100)}% of the SLA is used - ${esc(w.text)}`}</span></div><div class="mention-footer"><button class="btn-mention-mark">Mark read</button> ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;}
 else if(item.type==='taken'){const {entry}=item;const to=String(entry.to||'?');const by=String(entry.by||'');const how=by&&by!==to?`${esc(by)} moved it to <strong>${esc(to)}</strong>`:`<strong>${esc(to)}</strong> took it`;card.innerHTML=`${head(entry.at)}<div class="mention-from"><span class="mention-from-avatar" style="background:${ALL_AGENTS.includes(to)?agentColor(to):'var(--indigo-600)'}">${esc(to)}</span><span>Your ticket was reassigned - ${how}</span></div><div class="mention-footer"><button class="btn-mention-mark">Mark read</button> ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;}
 else{const alert=item.alert;const resolved=alert.kind==='jira_resolved';if(resolved)card.classList.add('jira-resolved');card.innerHTML=`${head(alert.ts)}<div class="mention-from"><span class="mention-from-avatar" style="background:${resolved?'#059669':'var(--sky-500)'};">${resolved?'&#10003;':'J'}</span><strong>${esc(alert.title||'Jira update')}</strong></div><div class="mention-comment">${esc(alert.message||'')}</div><div class="mention-footer"><button class="btn-mention-mark">Mark read</button> ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;}
 card.querySelector('.btn-mention-mark')?.addEventListener('click',ev=>{ev.stopPropagation();markRead(item.key);});card.querySelector('.btn-mention-view')?.addEventListener('click',ev=>{ev.stopPropagation();openItem(item.key,ticket,opener);});card.addEventListener('click',()=>{if(ticket)openItem(item.key,ticket,opener);});list.appendChild(card);});}
