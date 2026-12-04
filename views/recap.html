@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=q-logo-tab-v3" />
+  <title>Weekly Recap - Support Kanban</title>
+  <script>
+    // Same theme choice as the board.
+    (function () {
+      try {
+        var saved = localStorage.getItem('theme');
+        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #f3f4fb; --card: #ffffff; --soft: #f1f2fa; --text: #13152c; --muted: #6c7395;
+      --border: #e3e5f2; --accent: #5b4cf5; --good: #059669; --warn: #d97706; --bad: #e11d48;
+    }
+    :root[data-theme="dark"] {
+      --bg: #090a16; --card: #161931; --soft: #121429; --text: #eceefe; --muted: #8287ab;
+      --border: #2a2e52; --accent: #8d82ff; --good: #34d399; --warn: #fbbf24; --bad: #fb7185;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 24px 16px 48px; }
+    header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+    .face { font-size: 40px; line-height: 1; }
+    h1 { margin: 0; font-size: 26px; }
+    .sub { color: var(--muted); margin-top: 2px; }
+    .nav { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+    button, .btn { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 10px; padding: 7px 12px; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+    button:hover, .btn:hover { border-color: var(--accent); }
+    button:disabled { opacity: .45; cursor: default; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; }
+    .card h2 { margin: 0 0 10px; font-size: 16px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .stat { background: var(--soft); border-radius: 12px; padding: 12px; }
+    .stat strong { display: block; font-size: 28px; }
+    .stat span { color: var(--muted); font-size: 13px; }
+    .stat .delta { font-size: 12px; font-weight: 800; margin-left: 4px; }
+    .up { color: var(--good); } .down { color: var(--bad); }
+    .say { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .say li { background: var(--soft); border-radius: 12px; padding: 10px 12px; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .bars { display: flex; flex-direction: column; gap: 6px; }
+    .bar { display: grid; grid-template-columns: 96px 1fr 36px; gap: 8px; align-items: center; font-size: 13px; }
+    .bar-track { height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+    .bar b { text-align: right; font-variant-numeric: tabular-nums; }
+    .moment { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; }
+    .moment .ico { font-size: 20px; }
+    .muted { color: var(--muted); }
+    .loading, .error { text-align: center; padding: 60px 0; color: var(--muted); }
+    @media (max-width: 680px) { .cols { grid-template-columns: 1fr; } .nav { margin-left: 0; } h1 { font-size: 22px; } }
+    @media print { .nav { display: none; } body { background: #fff; } .card { break-inside: avoid; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="face" aria-hidden="true">&#128025;</span>
+      <div>
+        <h1>Inky's weekly recap</h1>
+        <div class="sub" id="week-label">Loading…</div>
+      </div>
+      <div class="nav">
+        <button type="button" id="prev">&larr; Previous week</button>
+        <button type="button" id="next">Next week &rarr;</button>
+        <button type="button" id="copy">Copy as text</button>
+        <button type="button" onclick="window.print()">Print</button>
+        <a class="btn" href="/">Back to the board</a>
+      </div>
+    </header>
+    <main id="out"><div class="loading">Inky is counting…</div></main>
+  </div>
+  <script>
+    const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const params = new URLSearchParams(location.search);
+    let week = params.get('week') || '';
+    let data = null;
+    const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    function delta(now, before) {
+      if (!before) return '';
+      const pct = Math.round(((now - before) / before) * 100);
+      if (!pct) return '<span class="delta muted">same as last week</span>';
+      return `<span class="delta ${pct > 0 ? 'up' : 'down'}">${pct > 0 ? '+' : ''}${pct}% vs last week</span>`;
+    }
+    function bars(rows, label, value) {
+      const max = Math.max(1, ...rows.map(value));
+      return `<div class="bars">${rows.map(r => `<div class="bar"><span>${esc(label(r))}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round((value(r) / max) * 100)}%"></div></div><b>${value(r)}</b></div>`).join('')}</div>`;
+    }
+    function render(d) {
+      const t = d.totals;
+      document.getElementById('week-label').textContent = 'Week of ' + d.week.label;
+      document.title = `Weekly Recap ${d.week.label} - Support Kanban`;
+      const start = new Date(d.week.start);
+      document.getElementById('next').disabled = new Date(d.week.end) > new Date();
+      const parts = [];
+      parts.push(`<section class="card"><h2>Inky says</h2><ul class="say">${d.commentary.map(s => `<li>${esc(s)}</li>`).join('')}</ul></section>`);
+      parts.push(`<section class="card"><h2>The week in numbers</h2><div class="stats">
+        <div class="stat"><strong>${t.created}</strong><span>tickets in ${delta(t.created, t.prevCreated)}</span></div>
+        <div class="stat"><strong>${t.resolved}</strong><span>resolved ${delta(t.resolved, t.prevResolved)}</span></div>
+        <div class="stat"><strong>${t.slaPct == null ? '-' : t.slaPct + '%'}</strong><span>inside SLA (${t.slaMet} met, ${t.slaBreached} late)</span></div>
+        <div class="stat"><strong>${t.reopens}</strong><span>re-opened by a client</span></div>
+        <div class="stat"><strong>${t.thanks}</strong><span>thank-yous between colleagues</span></div>
+      </div></section>`);
+      if (d.mine) {
+        parts.push(`<section class="card"><h2>Your week (${esc(d.viewer.code)})</h2><div class="stats">
+          <div class="stat"><strong>${d.mine.resolved}</strong><span>you resolved</span></div>
+          <div class="stat"><strong>${d.mine.created}</strong><span>new tickets that came to you</span></div>
+          <div class="stat"><strong>${d.mine.thanks}</strong><span>thank-yous you received</span></div>
+        </div></section>`);
+      }
+      const moments = [];
+      if (d.fastest) moments.push(`<div class="moment"><span class="ico">&#9889;</span><div><strong>Fastest fix:</strong> ${esc(d.fastest.number || '')} ${esc(d.fastest.subject)}${d.fastest.company ? ` <span class="muted">(${esc(d.fastest.company)})</span>` : ''}, resolved in ${d.fastest.minutes < 60 ? d.fastest.minutes + ' minutes' : Math.round(d.fastest.minutes / 6) / 10 + ' hours'}${d.fastest.agent ? ' by ' + esc(d.fastest.agent) : ''}.</div></div>`);
+      if (d.topThanked.length) moments.push(`<div class="moment"><span class="ico">&#128591;</span><div><strong>Most thanked:</strong> ${d.topThanked.map(x => `${esc(x.agent)} (${x.count})`).join(', ')}.</div></div>`);
+      if (d.topCompanies[0]) moments.push(`<div class="moment"><span class="ico">&#127976;</span><div><strong>Wrote to us most:</strong> ${esc(d.topCompanies[0].name)} (${d.topCompanies[0].count} tickets).</div></div>`);
+      if (moments.length) parts.push(`<section class="card"><h2>Best moments</h2>${moments.join('')}</section>`);
+      const side = [];
+      side.push(`<section class="card"><h2>New tickets per day</h2>${bars(d.perDay, r => r.day, r => r.created)}</section>`);
+      if (d.topCategories.length) side.push(`<section class="card"><h2>Top topics</h2>${bars(d.topCategories, r => r.name, r => r.count)}</section>`);
+      else if (d.topCompanies.length) side.push(`<section class="card"><h2>Busiest clients</h2>${bars(d.topCompanies, r => r.name, r => r.count)}</section>`);
+      parts.push(`<div class="cols">${side.join('')}</div>`);
+      if (d.byAgent && d.byAgent.length) parts.push(`<section class="card"><h2>Resolved by agent <span class="muted" style="font-weight:400;font-size:13px">(admins only)</span></h2>${bars(d.byAgent, r => r.agent, r => r.resolved)}</section>`);
+      document.getElementById('out').innerHTML = parts.join('');
+    }
+    function asText(d) {
+      const t = d.totals;
+      return [`Inky's weekly recap - week of ${d.week.label}`, '',
+        ...d.commentary.map(s => '- ' + s), '',
+        `Tickets in: ${t.created} | Resolved: ${t.resolved} | Inside SLA: ${t.slaPct == null ? '-' : t.slaPct + '%'} | Re-opened: ${t.reopens} | Thank-yous: ${t.thanks}`,
+        d.fastest ? `Fastest fix: ${d.fastest.number || ''} ${d.fastest.subject} in ${d.fastest.minutes} min` : '',
+        d.topThanked.length ? `Most thanked: ${d.topThanked.map(x => `${x.agent} (${x.count})`).join(', ')}` : ''
+      ].filter((l, i, a) => l || a[i - 1]).join('\n');
+    }
+    async function load() {
+      document.getElementById('out').innerHTML = '<div class="loading">Inky is counting…</div>';
+      try {
+        const res = await fetch('/api/inky/weekly-recap' + (week ? '?week=' + encodeURIComponent(week) : ''), { credentials: 'include' });
+        if (res.status === 401) { location.href = '/login'; return; }
+        const out = await res.json();
+        if (!res.ok || !out.ok) throw new Error(out.error || res.status);
+        data = out;
+        week = ymd(new Date(out.week.start));
+        history.replaceState(null, '', '?week=' + week);
+        render(out);
+      } catch (e) {
+        document.getElementById('out').innerHTML = `<div class="error">Inky could not build the recap (${esc(e.message || e)}).</div>`;
+      }
+    }
+    function shift(days) {
+      const d = data ? new Date(data.week.start) : new Date();
+      d.setDate(d.getDate() + days);
+      week = ymd(d);
+      load();
+    }
+    document.getElementById('prev').addEventListener('click', () => shift(-7));
+    document.getElementById('next').addEventListener('click', () => shift(7));
+    document.getElementById('copy').addEventListener('click', async () => {
+      if (!data) return;
+      try { await navigator.clipboard.writeText(asText(data)); document.getElementById('copy').textContent = 'Copied!'; }
+      catch (_) { document.getElementById('copy').textContent = 'Copy failed'; }
+      setTimeout(() => { document.getElementById('copy').textContent = 'Copy as text'; }, 1600);
+    });
+    load();
+  </script>
+</body>
+</html>

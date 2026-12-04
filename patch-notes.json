@@ -1,6 +1,27 @@
 {
   "patches": [
     {
+      "date": "2026-12-03",
+      "title": "Meet Inky",
+      "notes": [
+        { "type": "new", "text": "Inky, the board's octopus, now has its own button at the top. It opens your morning brief: your open tickets, SLAs to watch today, unhappy clients, who is off, and what is trending. It also pops up once a day by itself." },
+        { "type": "new", "text": "Ask Inky inside any ticket: similar past tickets and how they were solved, a suggested reply template you can drop into your reply, and a read on the client's mood." },
+        { "type": "new", "text": "When a ticket changes hands, Inky writes a short handover note for the new owner: what the client asked, what has been done, and what comes next." },
+        { "type": "new", "text": "Say thanks with the 🙏 button on a colleague's note. Inky's Team tab names the month's team player." },
+        { "type": "new", "text": "Focus mode: take 30 minutes to 2 hours of quiet time and auto-assign skips you until it ends. Press f, or use Inky's brief." },
+        { "type": "new", "text": "Emails that sound upset get an \"Unhappy client\" badge and move to the top of their column." },
+        { "type": "new", "text": "Inky spots trending problems, when several clients write about the same thing within 24 hours, and can open a Jira ticket and link them all in one go." },
+        { "type": "new", "text": "Client health: Inky scores each client from open tickets, late SLAs, re-opens and unhappy emails, and lets you flag the ones at risk to their CS owner." },
+        { "type": "new", "text": "My Alerts now warns you when one of your tickets has used 75% of its SLA, before it goes late." },
+        { "type": "new", "text": "A weekly recap page with the team's week in numbers, best moments and Inky's commentary, ready to copy or print." },
+        { "type": "new", "text": "The board pulse next to the workload bar shows how many tickets came in, were resolved and were handed over in the last hour." },
+        { "type": "improved", "text": "Workload pills turn green, amber or red based on open tickets weighted by priority. Click the number to see what is weighing on someone." },
+        { "type": "improved", "text": "New keyboard shortcuts: m takes the ticket, r replies, i asks Inky, b opens the brief, f toggles Focus mode, / jumps to search. Press ? for the full list." },
+        { "type": "fixed", "text": "My resolved now shows every ticket your KPIs count as resolved, even if it was reassigned on the board since. A note above the board lists any that are hidden by a filter or no longer on the board, and how many come from hand credits." },
+        { "type": "fixed", "text": "The workload bar at the top of the board now only shows agents who are still on the Support team. Someone removed from the team disappears from it." }
+      ]
+    },
+    {
       "date": "2026-12-02",
       "title": "Better Together",
       "notes": [
