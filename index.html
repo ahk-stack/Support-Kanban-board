@@ -6867,6 +6867,13 @@ input.ticket-number-filter:focus {
   white-space: nowrap;
 }
 
+.ticket-no-copy { cursor: copy; border-radius: 5px; padding: 0 2px; transition: background-color .15s ease, color .15s ease; }
+.ticket-no-copy:hover, .ticket-no-copy:focus-visible { color: var(--primary); background: var(--primary-soft); outline: none; }
+.ticket-no-copy.copied { color: var(--success); background: var(--success-soft); }
+.em-copy-no { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; margin-right: 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-muted); color: var(--muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: copy; }
+.em-copy-no:hover, .em-copy-no:focus-visible { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); outline: none; }
+.em-copy-no.copied { color: var(--success); border-color: var(--success); }
+.em-copy-no svg { width: 13px; height: 13px; }
 .card-select { border-radius: 5px; width: 14px; height: 14px; flex-basis: 14px; margin-right: 2px; }
 
 .com-btn {
@@ -9627,7 +9634,7 @@ body > header :focus-visible,
 <div id="toast"></div>
 
 <!-- Email modal -->
-<div class="modal-bg" id="email-modal"><div class="modal"><div class="modal-head"><h2 id="em-title"></h2><button type="button" class="em-notes-btn" id="em-notes-btn" aria-pressed="false" title="Internal notes - opens beside the ticket"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg><span>Notes</span><span class="em-notes-count" id="em-notes-count" hidden>0</span></button><button type="button" class="em-notes-btn em-inky-btn" id="em-inky-btn" title="Ask Inky: similar tickets, how they were solved, and a suggested reply (i)"><span aria-hidden="true">&#128025;</span><span>Ask Inky</span></button><button class="modal-close-x" data-close="email-modal"></button></div><div class="modal-meta-bar" id="em-meta"></div><div class="inky-ask" id="inky-ask" hidden></div><div class="tr-bar" id="em-tr-bar"></div><div class="em-thread-list" id="em-thread"></div>
+<div class="modal-bg" id="email-modal"><div class="modal"><div class="modal-head"><button type="button" class="em-copy-no" id="em-copy-no" title="Copy the ticket number"></button><h2 id="em-title"></h2><button type="button" class="em-notes-btn" id="em-notes-btn" aria-pressed="false" title="Internal notes - opens beside the ticket"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg><span>Notes</span><span class="em-notes-count" id="em-notes-count" hidden>0</span></button><button type="button" class="em-notes-btn em-inky-btn" id="em-inky-btn" title="Ask Inky: similar tickets, how they were solved, and a suggested reply (i)"><span aria-hidden="true">&#128025;</span><span>Ask Inky</span></button><button class="modal-close-x" data-close="email-modal"></button></div><div class="modal-meta-bar" id="em-meta"></div><div class="inky-ask" id="inky-ask" hidden></div><div class="tr-bar" id="em-tr-bar"></div><div class="em-thread-list" id="em-thread"></div>
 <div class="modal-body-scroll" id="em-body"></div>
 <div class="em-context" id="em-context"></div>
 <!-- Replying to the client, without leaving the board. Collapsed until the
@@ -10720,18 +10727,39 @@ const TICKET_SUBTYPES=[
 {id:'1.10',type:'Content / RYA',label:'Seasonal refresh – holiday, event or season content to update',tier:'P3',priority:'Medium',responseHours:24},
 {id:'1.11',type:'Content / RYA',label:'Conflicting answers – two dialogs say different things',tier:'P3',priority:'Medium',responseHours:24},
 {id:'1.12',type:'Content / RYA',label:'Missing media – photo, menu or PDF not showing',tier:'P3',priority:'Medium',responseHours:24},
-{id:'2.1',type:'Integration',label:'PMS sync failure',tier:'P2',priority:'High',responseHours:4},
-{id:'2.2',type:'Integration',label:'Booking engine broken',tier:'P1',priority:'High',responseHours:2},
-{id:'2.3',type:'Integration',label:'Channel disconnected',tier:'P2',priority:'High',responseHours:4},
-{id:'2.4',type:'Integration',label:'Token expired',tier:'P2',priority:'High',responseHours:4},
-{id:'2.5',type:'Integration',label:'OTA connection broken',tier:'P2',priority:'High',responseHours:4},
-{id:'2.6',type:'Integration',label:'CRM integration failure',tier:'P3',priority:'Medium',responseHours:24},
-{id:'2.7',type:'Integration',label:'Velma script missing',tier:'P2',priority:'High',responseHours:4},
-{id:'2.8',type:'Integration',label:'Payment gateway failure',tier:'P1',priority:'High',responseHours:2},
-{id:'2.9',type:'Integration',label:'Channel mapping error',tier:'P3',priority:'Medium',responseHours:24},
-{id:'2.10',type:'Integration',label:'Rates or availability mismatch – Velma quotes a different price',tier:'P2',priority:'High',responseHours:4},
-{id:'2.11',type:'Integration',label:'Webhook or API call not firing',tier:'P2',priority:'High',responseHours:4},
-{id:'2.12',type:'Integration',label:'Duplicate or ghost bookings created',tier:'P1',priority:'High',responseHours:2},
+{id:'2.1',type:'Integration',legacy:true,label:'PMS sync failure',tier:'P2',priority:'High',responseHours:4},
+{id:'2.2',type:'Integration',legacy:true,label:'Booking engine broken',tier:'P1',priority:'High',responseHours:2},
+{id:'2.3',type:'Integration',legacy:true,label:'Channel disconnected',tier:'P2',priority:'High',responseHours:4},
+{id:'2.4',type:'Integration',legacy:true,label:'Token expired',tier:'P2',priority:'High',responseHours:4},
+{id:'2.5',type:'Integration',legacy:true,label:'OTA connection broken',tier:'P2',priority:'High',responseHours:4},
+{id:'2.6',type:'Integration',legacy:true,label:'CRM integration failure',tier:'P3',priority:'Medium',responseHours:24},
+{id:'2.7',type:'Integration',legacy:true,label:'Velma script missing',tier:'P2',priority:'High',responseHours:4},
+{id:'2.8',type:'Integration',legacy:true,label:'Payment gateway failure',tier:'P1',priority:'High',responseHours:2},
+{id:'2.9',type:'Integration',legacy:true,label:'Channel mapping error',tier:'P3',priority:'Medium',responseHours:24},
+{id:'2.10',type:'Integration',legacy:true,label:'Rates or availability mismatch – Velma quotes a different price',tier:'P2',priority:'High',responseHours:4},
+{id:'2.11',type:'Integration',legacy:true,label:'Webhook or API call not firing',tier:'P2',priority:'High',responseHours:4},
+{id:'2.12',type:'Integration',legacy:true,label:'Duplicate or ghost bookings created',tier:'P1',priority:'High',responseHours:2},
+/* Integration is picked by product. The old generic entries (2.1-2.12) stay
+   below as legacy: tickets already filed under them keep their label and SLA,
+   but pickers no longer offer them. */
+{id:'2.21',type:'Integration',label:'WhatsApp',tier:'P2',priority:'High',responseHours:4},
+{id:'2.22',type:'Integration',label:'Instagram',tier:'P2',priority:'High',responseHours:4},
+{id:'2.23',type:'Integration',label:'Facebook Messenger',tier:'P2',priority:'High',responseHours:4},
+{id:'2.24',type:'Integration',label:'Website widget (Velma)',tier:'P2',priority:'High',responseHours:4},
+{id:'2.25',type:'Integration',label:'Q-Mail',tier:'P2',priority:'High',responseHours:4},
+{id:'2.26',type:'Integration',label:'Q-SEO',tier:'P3',priority:'Medium',responseHours:24},
+{id:'2.27',type:'Integration',label:'Q-Automate',tier:'P3',priority:'Medium',responseHours:24},
+{id:'2.28',type:'Integration',label:'Q-Sales',tier:'P3',priority:'Medium',responseHours:24},
+{id:'2.29',type:'Integration',label:'Q-Connect',tier:'P2',priority:'High',responseHours:4},
+{id:'2.30',type:'Integration',label:'Q-Hub',tier:'P3',priority:'Medium',responseHours:24},
+{id:'2.31',type:'Integration',label:'Q-AD',tier:'P3',priority:'Medium',responseHours:24},
+{id:'2.32',type:'Integration',label:'Q-Dynamic',tier:'P3',priority:'Medium',responseHours:24},
+{id:'2.33',type:'Integration',label:'PMS',tier:'P2',priority:'High',responseHours:4},
+{id:'2.34',type:'Integration',label:'Booking engine',tier:'P1',priority:'High',responseHours:2},
+{id:'2.35',type:'Integration',label:'Channel manager / OTA',tier:'P2',priority:'High',responseHours:4},
+{id:'2.36',type:'Integration',label:'CRM',tier:'P3',priority:'Medium',responseHours:24},
+{id:'2.37',type:'Integration',label:'Payment gateway',tier:'P1',priority:'High',responseHours:2},
+{id:'2.38',type:'Integration',label:'Other integration',tier:'P3',priority:'Medium',responseHours:24},
 {id:'3.1',type:'Config Request',label:'Dialog update',tier:'P3',priority:'Medium',responseHours:24},
 {id:'3.2',type:'Config Request',label:'New dialog filling',tier:'P3',priority:'Medium',responseHours:24},
 {id:'3.3',type:'Config Request',label:'Channel implementation',tier:'P3',priority:'Medium',responseHours:24},
@@ -13626,7 +13654,7 @@ function jiraInfoForKey(key){return key?jiraIssueCache[String(key).trim().toUppe
 function normalizeJiraInput(value){const raw=String(value||'').trim().toUpperCase();const m=raw.match(/([A-Z][A-Z0-9]+-\d+)/);return m?m[1]:raw;}
 function canonicalJiraKey(value){const key=normalizeJiraInput(value);return /^[A-Z][A-Z0-9]+-\d+$/.test(key)?key:'';}
 function manualTicketCategories(){return CATEGORIES.filter(c=>c!=='Spam');}
-function subtypeOptionsForCategory(category){return TICKET_SUBTYPES.filter(x=>x.type===category);}
+function subtypeOptionsForCategory(category,current=''){return TICKET_SUBTYPES.filter(x=>x.type===category&&(!x.legacy||x.id===current));}
 /* "Other" is the category for everything the numbered list does not cover, so
    it has no numbered sub-categories and never will - picking it used to leave
    a dead control reading "No subtype", and whatever the ticket was actually
@@ -13676,7 +13704,7 @@ function populateCreateSubtypeOptions(category,selected=''){
     if(freeText&&!SUBTYPE_BY_ID[selected])text.value=normalizeFreeTextSubtype(selected||text.value);
   }
   if(freeText){sel.innerHTML='';return;}
-  const options=subtypeOptionsForCategory(category);
+  const options=subtypeOptionsForCategory(category,selected);
   sel.innerHTML=`<option value="">No sub-category</option>`+options.map(st=>`<option value="${esc(st.id)}"${st.id===selected?' selected':''}>${esc(st.id)} - ${esc(st.label)}</option>`).join('');
   if(selected&&options.some(st=>st.id===selected))sel.value=selected;
   else sel.value='';
@@ -18617,15 +18645,27 @@ function normalizeForClassification(s){return String(s||'').toLowerCase().normal
 // accented characters appear in the patterns themselves.
 const SUBTYPE_MATCHERS=[
 {id:'4.1',pattern:/velma fully down|chatbot not responding|platform down|velma.*(caida|no responde)|plataforma caida|el chatbot no responde|velma.*en panne|le chatbot ne repond pas|plateforme en panne|velma.*completamente.*(giu|down)|il chatbot non risponde|piattaforma non disponibile/},
-{id:'2.2',pattern:/booking engine broken|widget missing|booking widget|motor de reservas (roto|no funciona)|falta el widget|widget de reservas|moteur de reservation (casse|ne fonctionne pas)|widget manquant|widget de reservation|motore di prenotazione (rotto|non funziona)|widget mancante|widget di prenotazione/},
-{id:'2.8',pattern:/payment gateway|payment not processing|pasarela de pago|el pago no se procesa|no se puede pagar|passerelle de paiement|le paiement ne passe pas|gateway di pagamento|il pagamento non va a buon fine/},
-{id:'2.1',pattern:/pms sync(hronization)?( failure| issue)?|availability (not syncing|sync failure|not updating)|rates not flowing|(fallo|error) de sincronizacion (con el|del) pms|la disponibilidad no (se sincroniza|se actualiza)|las tarifas no (se actualizan|fluyen)|(echec|erreur) de synchronisation (avec le|du) pms|la disponibilite ne se (synchronise|met a jour)|les tarifs ne remontent pas|(errore|fallimento) di sincronizzazione (con il|del) pms|la disponibilita non si (sincronizza|aggiorna)|le tariffe non si aggiornano/},
-{id:'2.3',pattern:/channel disconnected|whatsapp|instagram|messenger|canal desconectado|canal deconnecte|canale disconnesso/},
-{id:'2.4',pattern:/token expired|token expirado|el token ha expirado|token caducado|jeton.*expire|token.*scaduto/},
-{id:'2.5',pattern:/ota|expedia|booking\.com/},
-{id:'2.6',pattern:/crm integration|integracion (con el|del) crm|integration (avec le|du) crm|integrazione (con il|del) crm/},
-{id:'2.7',pattern:/script missing|install(ed)? on .*website|falta el script|script no instalado|instalar en (el|la) (sitio web|pagina web)|script.*manquant|script non installe|installer sur le site (web)?|script mancante|script non installato|installare sul sito (web)?/},
-{id:'2.9',pattern:/mapping error|room type (mapping|not mapped)|rate not mapped|rate mapped|error de mapeo|tipo de habitacion no mapead[oa]|tarifa no mapeada|erreur de mapping|type de chambre non mappe|tarif non mappe|errore di mappatura|tipo di camera non mappat[oa]|tariffa non mappata/},
+// Products named in the email win over the generic Integration rules below.
+{id:'2.21',pattern:/whats ?app/},
+{id:'2.22',pattern:/instagram/},
+{id:'2.23',pattern:/messenger|facebook/},
+{id:'2.25',pattern:/\bq[- ]?mail\b/},
+{id:'2.26',pattern:/\bq[- ]?seo\b/},
+{id:'2.27',pattern:/\bq[- ]?automate\b/},
+{id:'2.28',pattern:/\bq[- ]?sales\b/},
+{id:'2.29',pattern:/\bq[- ]?connect\b/},
+{id:'2.30',pattern:/\bq[- ]?hub\b/},
+{id:'2.31',pattern:/\bq[- ]?ads?\b/},
+{id:'2.32',pattern:/\bq[- ]?dynamic\b/},
+{id:'2.34',pattern:/booking engine broken|widget missing|booking widget|motor de reservas (roto|no funciona)|falta el widget|widget de reservas|moteur de reservation (casse|ne fonctionne pas)|widget manquant|widget de reservation|motore di prenotazione (rotto|non funziona)|widget mancante|widget di prenotazione/},
+{id:'2.37',pattern:/payment gateway|payment not processing|pasarela de pago|el pago no se procesa|no se puede pagar|passerelle de paiement|le paiement ne passe pas|gateway di pagamento|il pagamento non va a buon fine/},
+{id:'2.33',pattern:/pms sync(hronization)?( failure| issue)?|availability (not syncing|sync failure|not updating)|rates not flowing|(fallo|error) de sincronizacion (con el|del) pms|la disponibilidad no (se sincroniza|se actualiza)|las tarifas no (se actualizan|fluyen)|(echec|erreur) de synchronisation (avec le|du) pms|la disponibilite ne se (synchronise|met a jour)|les tarifs ne remontent pas|(errore|fallimento) di sincronizzazione (con il|del) pms|la disponibilita non si (sincronizza|aggiorna)|le tariffe non si aggiornano/},
+{id:'2.38',pattern:/channel disconnected|canal desconectado|canal deconnecte|canale disconnesso/},
+{id:'2.38',pattern:/token expired|token expirado|el token ha expirado|token caducado|jeton.*expire|token.*scaduto/},
+{id:'2.35',pattern:/\bota\b|expedia|booking\.com|channel manager|siteminder/},
+{id:'2.36',pattern:/crm integration|integracion (con el|del) crm|integration (avec le|du) crm|integrazione (con il|del) crm/},
+{id:'2.24',pattern:/script missing|install(ed)? on .*website|falta el script|script no instalado|instalar en (el|la) (sitio web|pagina web)|script.*manquant|script non installe|installer sur le site (web)?|script mancante|script non installato|installare sul sito (web)?/},
+{id:'2.35',pattern:/mapping error|room type (mapping|not mapped)|rate not mapped|rate mapped|error de mapeo|tipo de habitacion no mapead[oa]|tarifa no mapeada|erreur de mapping|type de chambre non mappe|tarif non mappe|errore di mappatura|tipo di camera non mappat[oa]|tariffa non mappata/},
 {id:'1.6',pattern:/wrong language|idioma.*(incorrecto|equivocado)|responde en el idioma equivocado|mauvaise langue|repond dans la mauvaise langue|lingua sbagliata|risponde nella lingua sbagliata/},
 {id:'1.3',pattern:/missing dialog|falta (el|un) dialogo|dialogo no configurado|dialogue manquant|dialogue non configure|dialogo mancante|dialogo non configurato/},
 {id:'1.4',pattern:/partial answer|fields missing|respuesta parcial|faltan campos|reponse partielle|champs manquants|risposta parziale|campi mancanti/},
@@ -18650,7 +18690,8 @@ const SUBTYPE_MATCHERS=[
 // only generic integration nouns/verbs, deliberately NOT login/access verbs,
 // so a non-English access complaint that somehow slips past 4.2 above still
 // doesn't get absorbed into this Integration catch-all.
-{id:'2.6',pattern:/connect|integr|pms|channel|webhook|api|crm|conectar|integracion|canal|conector|integration|integrazione/},
+{id:'2.33',pattern:/\bpms\b/},
+{id:'2.38',pattern:/connect|integr|pms|channel|webhook|api|crm|conectar|integracion|canal|conector|integration|integrazione/},
 {id:'1.1',pattern:/velma|chatbot|bot/}
 ];
 function classifySubtype(e){const t=normalizeForClassification((e.subject||'')+' '+(e.summary||''));for(const m of SUBTYPE_MATCHERS){if(m.pattern.test(t))return m.id;}return '3.1';}
@@ -18675,6 +18716,23 @@ function updateWorkload(){
     return `<div class="agent-pill load-${w.level}${off?' is-off':''}${focus?' is-focus':''}" style="--agent-accent:${agentColor(a)}" title="${esc(a)}${off?` - ${esc(agentLeaveText(a))}`:''} - ${load[a]||0} open (${w.High} high, ${w.Medium} medium, ${w.Low} low): ${levelText}${focusText}. Click the number to see what is heavy, the name to manage availability." data-availability-open="${esc(a)}">${focus?'<span class="pill-focus" aria-hidden="true">&#127911;</span>':''}${a}<span class="cnt" data-inky-load="${esc(a)}">${load[a]||0}</span></div>`;
   }).join('');
 }
+/* Click a ticket number (card badge or the open ticket's header) to copy it.
+   Works on plain http too, where the async clipboard is not available. */
+const COPY_ICON_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+async function copyPlainText(text){
+  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);return true;}}catch(_){}
+  try{const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:-1000px;opacity:0';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok;}catch(_){return false;}
+}
+async function copyTicketNumber(el){
+  const id=el.dataset.copyTicket;const label=ticketDisplayNumber(id);
+  if(label.includes('·')){showToast('This ticket has no number yet');return;}
+  const ok=await copyPlainText(label);
+  if(!ok){showToast('Could not copy - select the number instead');return;}
+  el.classList.add('copied');setTimeout(()=>el.classList.remove('copied'),1200);
+  showToast('Copied '+label,'ok');
+}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-copy-ticket]');if(!el)return;e.preventDefault();e.stopPropagation();copyTicketNumber(el);},true);
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const el=e.target.closest?.('[data-copy-ticket]');if(!el||el.tagName==='BUTTON')return;e.preventDefault();e.stopPropagation();copyTicketNumber(el);},true);
 function showToast(msg,cls=''){const t=document.getElementById('toast');t.textContent=msg;t.className='show'+(cls?' '+cls:'');clearTimeout(t._timer);t._timer=setTimeout(()=>{t.className='';},4500);}
 function startCountdown(){pollSecsLeft=POLL_SECS;const cd=document.getElementById('poll-cd');const tick=setInterval(()=>{pollSecsLeft--;cd.textContent=pollSecsLeft>0?' '+pollSecsLeft+'s':' checking';if(pollSecsLeft<=0)clearInterval(tick);},1000);}
 function rebuildTagged(){taggedTickets.clear();const me=currentUser();Object.entries(ticketComments).forEach(([id,cs])=>{if(cs.some(c=>Array.isArray(c.tags)&&c.tags.map(agentIdentityCode).includes(me)))taggedTickets.add(id);});document.getElementById('tagged-filter').style.display=taggedTickets.size?'':'none';updateMentionsBadge();}
@@ -19835,7 +19893,7 @@ function makeCard(ticket,isNew=false){
   const recentComments=comments.map((c,ci)=>({c,ci})).slice(-2).reverse();
   const recentCommentsHtml=recentComments.length?recentComments.map(({c,ci})=>{const tagHtml=shownNoteTags(c).map(t=>`<span class="ctag" style="background:${t===CLIENT_TAG?'var(--slate-600)':agentColor(t)}">@${esc(t)}</span>`).join('');return`<div class="card-inline-comment"><div class="card-inline-head"><span class="card-inline-author">${isAutoNote(c)?'&#128025; Inky':esc(c.author||'SYSTEM')}</span><span class="card-inline-time">${fmtTime(c.ts)}</span>${c.editedAt?'<span class="comment-edited">(edited)</span>':''}${tagHtml}${canEditNote(c)?`<button type="button" class="comment-edit-btn" data-inline-edit="${ci}">Edit</button>`:''}</div><div class="card-inline-text">${noteTextHtml(c.text||'')}</div></div>`;}).join(''):'<div class="card-inline-empty">No internal comments yet.</div>';
   const inlineSectionHtml=inlineOpen?`<div class="card-inline-thread"><div class="card-inline-comments">${recentCommentsHtml}</div><div class="card-inline-compose"><textarea class="card-inline-textarea" data-inline-text="${id}" placeholder="Add an internal note or tag a teammate...">${esc(inlineDraft)}</textarea><div class="card-inline-tags">${inlineTagsHtml}</div><div class="card-inline-actions"><button class="btn-out" data-inline-modal="${id}" style="font-size:12px;padding:3px 8px;">Full thread</button><button class="btn-primary" data-inline-post="${id}" style="font-size:12px;padding:4px 10px;">Post comment</button></div></div></div>`:'';
-  const subtype=ticketSubtype[id]||'';const catOpts=CATEGORIES.map(c=>`<option value="${esc(c)}"${c===cat?' selected':''}>${esc(c)}</option>`).join('');const subOpts=TICKET_SUBTYPES.filter(x=>x.type===cat).map(x=>`<option value="${x.id}"${x.id===subtype?' selected':''}>${x.id} – ${esc(x.label)}</option>`).join('');
+  const subtype=ticketSubtype[id]||'';const catOpts=CATEGORIES.map(c=>`<option value="${esc(c)}"${c===cat?' selected':''}>${esc(c)}</option>`).join('');const subOpts=subtypeOptionsForCategory(cat,subtype).map(x=>`<option value="${x.id}"${x.id===subtype?' selected':''}>${x.id} – ${esc(x.label)}${x.legacy?' (old)':''}</option>`).join('');
   // Under "Other" the sub-category is typed rather than picked - see
   // categoryUsesFreeTextSubtype. Any other category with no numbered
   // sub-categories keeps the old inert "No subtype" placeholder.
@@ -19985,7 +20043,7 @@ function makeCard(ticket,isNew=false){
   div.draggable=true;div.dataset.id=id;
   div.innerHTML=`
     <div class="card-top-meta">
-      <span class="ticket-no"><button class="card-select" data-select="${id}" role="checkbox" aria-checked="${isSelected(id)}" title="Select (x)"></button>${ticketNo}${langChipHtml}${unreadMentions?` <button class="ticket-bell active" data-inline-bell="${id}" title="${unreadMentions} unread alert${unreadMentions>1?'s':''}">&#128276;</button>`:''}</span>
+      <span class="ticket-no"><button class="card-select" data-select="${id}" role="checkbox" aria-checked="${isSelected(id)}" title="Select (x)"></button><span class="ticket-no-copy" data-copy-ticket="${esc(id)}" role="button" tabindex="0" title="Copy ${esc(ticketNo)}">${ticketNo}</span>${langChipHtml}${unreadMentions?` <button class="ticket-bell active" data-inline-bell="${id}" title="${unreadMentions} unread alert${unreadMentions>1?'s':''}">&#128276;</button>`:''}</span>
       <button class="com-btn${comments.length?' has-comments':''}" data-inline-toggle="${id}">${unreadMentions?`&#128276; `:''}Notes${comments.length?` <span class="com-badge">${comments.length}</span>`:''}</button>
     </div>
     <div class="card-row1">
@@ -24192,6 +24250,7 @@ async function openEmailModal(ticket){
   // Warm the picker's "cached" markers from whatever the team already has.
   trLoadCachedFor(id).then(()=>{if(emTrState.ticketId===id)trRenderEmailBar();});const hs=clientEmail?hsCache[clientEmail]:null;const isReply=isQuintaSender(email.sender)&&!!clientEmail;
   document.getElementById('em-title').textContent=email.subject||'(no subject)';
+  {const b=document.getElementById('em-copy-no');if(b){b.dataset.copyTicket=id;b.innerHTML=`<span>${esc(ticketDisplayNumber(id))}</span>${COPY_ICON_SVG}`;}}
   // Always offered, and never a dead button: with a webLink it opens the
   // message, without one it offers to create the mail that does not exist yet.
   // See emOpenInOutlook.

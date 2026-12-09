@@ -5,201 +5,422 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=q-logo-tab-v3" />
   <link rel="shortcut icon" type="image/svg+xml" href="/favicon.svg?v=q-logo-tab-v3" />
-  <title>Manage Users</title>
+  <title>Manage Users · Support Kanban</title>
+  <script>
+    // Same theme rule as the board, applied before the first paint.
+    (function () {
+      try {
+        var saved = localStorage.getItem('theme');
+        var theme = saved === 'dark' || saved === 'light' ? saved : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        if (theme === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch (_) {}
+    })();
+  </script>
   <style>
-    :root { color-scheme: light; color: #0f172a; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; background: #eef4fb; }
-    a { color: #2563eb; text-decoration: none; }
-    .page { max-width: 1200px; margin: 0 auto; padding: 24px; }
-    .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 24px; }
-    .title { margin: 0; font-size: clamp(2rem, 2.5vw, 2.4rem); }
-    .subtitle { margin: 8px 0 0; color: #475569; max-width: 760px; font-size: 0.95rem; }
-    .top a.btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 170px; padding: 14px 22px; font-size: 0.95rem; background: #ffffff; border-color: rgba(148,163,184,.4); box-shadow: 0 10px 24px rgba(15,23,42,.08); }
-    .top a.btn-secondary:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(15,23,42,.12); }
-    .panel-grid { display: grid; grid-template-columns: 1fr 420px; gap: 22px; }
-    .panel { background: #fff; border: 1px solid rgba(148,163,184,.24); border-radius: 24px; box-shadow: 0 20px 45px rgba(15,23,42,.08); padding: 24px; }
-    .panel-header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 18px; }
-    .panel-header h2 { margin: 0; font-size: 1.2rem; }
-    .panel-header p { margin: 8px 0 0; color: #64748b; font-size: 0.95rem; line-height: 1.6; }
-    .search-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; margin-bottom: 18px; }
-    .search-row input { padding: 14px 18px; border: 1px solid #cbd5e1; border-radius: 16px; background: #f8fafc; font-size: 0.95rem; }
-    .btn { border: 0; border-radius: 16px; padding: 14px 18px; font-weight: 700; cursor: pointer; transition: transform .16s ease, box-shadow .16s ease; }
-    .btn-primary { background: #4338ca; color: #fff; box-shadow: 0 14px 30px rgba(67,56,202,.14); }
-    .btn-primary:hover { transform: translateY(-1px); }
-    .btn-secondary { background: #fff; color: #0f172a; border: 1px solid rgba(148,163,184,.3); }
-    .btn-secondary:hover { transform: translateY(-1px); }
-    .btn-danger { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
-    .btn-danger:hover { transform: translateY(-1px); }
-    .users-list { display: grid; gap: 12px; max-height: calc(100vh - 360px); overflow-y: auto; padding: 12px; background: #f8fafc; border-radius: 24px; }
-    .card { display: flex; justify-content: space-between; gap: 18px; align-items: center; padding: 20px 24px; background: #fff; border: 1px solid rgba(148,163,184,.22); border-radius: 22px; cursor: pointer; transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease; }
-    .card:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(79,70,229,.08); }
-    .card.selected { border-color: rgba(79,70,229,.45); box-shadow: 0 16px 32px rgba(79,70,229,.12); }
-    .card .user-info { display: flex; gap: 14px; align-items: center; min-width: 0; flex: 1; }
-    .card .avatar { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #eef2ff; color: #334155; font-size: 0.95rem; font-weight: 700; overflow: hidden; }
-    .card .avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .card .meta { min-width: 0; display: grid; gap: 8px; }
-    .card .name-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .card .meta strong { font-size: 1rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .card .meta .subtitle { color: #64748b; font-size: 0.86rem; display: block; overflow-wrap: anywhere; line-height: 1.4; white-space: normal; }
-    .card .meta .role { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
-    .card .status { font-size: 0.78rem; padding: 8px 12px; border-radius: 999px; background: #eef2ff; color: #4338ca; white-space: nowrap; }
-    .profile-panel { min-height: 520px; display: grid; align-content: flex-start; }
-    .empty-state { text-align: center; padding: 42px 24px; color: #475569; }
-    .empty-state h3 { margin: 0 0 10px; font-size: 1.1rem; }
-    .form-grid { display: grid; gap: 18px; }
-    .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .form-group { display: grid; gap: 8px; }
-    .form-group label { font-size: 0.84rem; color: #475569; font-weight: 700; }
-    .form-group input, .form-group select { width: 100%; padding: 14px 16px; border: 1px solid #d2d6dc; border-radius: 16px; background: #f8fafc; font-size: 0.95rem; }
-    .button-row { display: flex; gap: 12px; flex-wrap: wrap; }
-    .message { min-height: 24px; margin-top: 14px; font-size: 0.95rem; }
-    .avatar-box { display: grid; gap: 14px; justify-items: center; }
-    .avatar-preview { width: 130px; height: 130px; border-radius: 24px; background: #f8fafc; border: 1px dashed rgba(148,163,184,.6); display: grid; place-items: center; overflow: hidden; }
-    .help-text { color: #64748b; font-size: 0.9rem; line-height: 1.6; }
-    .message { min-height: 24px; margin-top: 14px; font-size: 0.95rem; }
-    @media (max-width: 1040px) { .panel-grid { grid-template-columns: 1fr; } .users-list { max-height: none; } }
-    @media (max-width: 700px) { .search-row { grid-template-columns: 1fr; } .form-row { grid-template-columns: 1fr; } }
-  
-    /* Board palette: the same violet-black chrome and accent gradient as the
-       main board, so moving between pages does not change products. */
-    :root { --q-ink: #0d0f20; --q-ink-soft: #1a1d38; --q-primary: #5b4cf5; --q-grad: linear-gradient(135deg, #6d5efc 0%, #a855f7 62%, #ec4899 130%); --q-ring: 0 0 0 3px rgba(91, 76, 245, .22); }
-    body { -webkit-font-smoothing: antialiased; }
-    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--q-primary) !important; box-shadow: var(--q-ring) !important; }
-    input[type="checkbox"] { accent-color: var(--q-primary); }
-    :root { color: #13152c; }
-    body { background: radial-gradient(1000px 480px at -10% -8%, rgba(124, 92, 255, .12), transparent 60%), radial-gradient(800px 420px at 110% 110%, rgba(236, 72, 153, .08), transparent 60%), #f3f4fb; }
-    a { color: var(--q-primary); }
-    .title { font-family: Caladea, Georgia, serif; font-weight: 700; letter-spacing: -.01em; }
-    .subtitle { color: #5a6082; }
-    .panel { border-radius: 20px; border-color: #e3e5f2; box-shadow: 0 2px 6px rgba(25, 22, 70, .04), 0 18px 44px rgba(25, 22, 70, .08); }
-    .btn { border-radius: 11px; font-weight: 650; padding: 11px 16px; }
-    .btn-primary { background: var(--q-grad); box-shadow: 0 8px 22px rgba(109, 94, 252, .30), inset 0 1px 0 rgba(255, 255, 255, .2); }
-    .btn-primary:hover { filter: brightness(1.07); }
-    .btn-secondary { border-color: #cdd1e6; color: #353a5c; }
-    .top a.btn-secondary { min-width: 0; padding: 11px 18px; border-radius: 11px; font-weight: 650; color: #353a5c; }
-    .search-row input, .form-group input, .form-group select { border-radius: 11px; border-color: #cdd1e6; background: #fff; }
-    .users-list { border-radius: 18px; background: #f8f9fe; }
-    .card { border-radius: 16px; border-color: #e3e5f2; }
-    .card:hover { box-shadow: 0 12px 28px rgba(109, 94, 252, .12); }
-    .card.selected { border-color: rgba(91, 76, 245, .5); box-shadow: 0 0 0 3px rgba(91, 76, 245, .15), 0 12px 28px rgba(109, 94, 252, .14); }
-    .card .avatar { background: var(--q-grad); color: #fff; }
-    .card .meta .role { background: #efedff; color: #4636d9; }
-    .card .status { background: #efedff; color: #4636d9; }
+    @import url('https://fonts.googleapis.com/css2?family=Caladea:wght@700&family=Inter:wght@400;500;600;700;800;900&display=swap');
 
-    /* Polish pass: the last cool-slate greys moved onto the board's violet
-       neutrals, fields and buttons at the board's size, and the same motion,
-       pressed and focus states. */
-    :root { --q-text-soft: #353a5c; --q-muted: #565c80; --q-border: #e3e5f2; --q-border-strong: #cdd1e6; --q-surface-soft: #f8f9fe; --q-ease: cubic-bezier(.2, .8, .2, 1); }
-    .page { padding: 28px 24px 40px; }
-    .top { margin-bottom: 22px; }
-    .panel-grid { gap: 20px; }
-    .panel-header h2 { font-size: 1.15rem; font-weight: 700; letter-spacing: -.012em; color: #13152c; }
-    .panel-header p, .help-text, .card .meta .subtitle { color: var(--q-muted); }
-    .form-group label { font-size: 12.5px; font-weight: 650; color: var(--q-text-soft); letter-spacing: .005em; }
-    .empty-state { color: var(--q-muted); }
-    .empty-state h3 { color: #13152c; letter-spacing: -.01em; }
-    .search-row input, .form-group input, .form-group select { padding: 11px 13px; font-size: 14px; color: #13152c; transition: border-color .15s var(--q-ease), box-shadow .15s var(--q-ease); }
-    .search-row input:hover, .form-group input:hover, .form-group select:hover { border-color: #b4abfb; }
-    .search-row input::placeholder, .form-group input::placeholder { color: #646b8e; opacity: 1; }
-    .form-group input:disabled, .form-group select:disabled { background: #f1f2fa; color: var(--q-muted); cursor: not-allowed; }
-    .btn, .top a.btn-secondary { font-size: 14px; line-height: 1.3; transition: transform .15s var(--q-ease), box-shadow .15s var(--q-ease), filter .15s var(--q-ease), background-color .15s var(--q-ease), border-color .15s var(--q-ease); }
-    .btn-secondary:hover, .top a.btn-secondary:hover { background: #f1f2fa; border-color: rgba(91, 76, 245, .35); }
-    .btn-danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
-    .btn-danger:hover { background: #fee2e2; border-color: #fca5a5; }
-    .btn:active, .top a.btn-secondary:active { transform: translateY(0) scale(.98); }
+    /* The board's own tokens, so this page reads as part of it. */
+    :root {
+      color-scheme: light;
+      --bg: #f3f4fb; --surface: #ffffff; --surface-soft: #f8f9fe; --surface-muted: #f1f2fa;
+      --text: #13152c; --text-soft: #353a5c; --muted: #565c80; --muted-light: #737a9c;
+      --border: #e3e5f2; --border-strong: #cdd1e6;
+      --primary: #5b4cf5; --primary-dark: #4636d9; --primary-soft: #efedff;
+      --accent-a: #6d5efc; --accent-b: #a855f7; --accent-c: #ec4899;
+      --accent-grad: linear-gradient(135deg, var(--accent-a) 0%, var(--accent-b) 62%, var(--accent-c) 130%);
+      --accent-glow: 0 8px 22px rgba(109, 94, 252, .32);
+      --focus-ring: 0 0 0 3px rgba(91, 76, 245, .22);
+      --success: #16a34a; --success-soft: #dcfce7; --warning: #b45309; --warning-soft: #fef3c7;
+      --danger: #dc2626; --danger-soft: #fee2e2; --info: #2563eb; --info-soft: #dbeafe;
+      --t-support: #ea580c; --t-cs: #059669; --t-admin: #5b4cf5; --t-owner: #d97706; --t-hidden: #64748b;
+      --shadow-xs: 0 1px 2px rgba(25, 22, 70, 0.06);
+      --shadow-sm: 0 1px 2px rgba(25, 22, 70, 0.04), 0 4px 14px rgba(25, 22, 70, 0.06);
+      --shadow: 0 2px 6px rgba(25, 22, 70, 0.05), 0 14px 34px rgba(25, 22, 70, 0.11);
+      --ease: cubic-bezier(.2, .8, .2, 1);
+    }
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #090a16; --surface: #161931; --surface-soft: #121429; --surface-muted: #0d0f20;
+      --text: #eef0ff; --text-soft: #c9cce8; --muted: #a0a5c8; --muted-light: #8287ab;
+      --border: #272b4b; --border-strong: #383d66;
+      --primary: #8d82ff; --primary-dark: #b3abff; --primary-soft: #262158;
+      --focus-ring: 0 0 0 3px rgba(141, 130, 255, .32); --accent-glow: 0 8px 24px rgba(109, 94, 252, .38);
+      --success: #4ade80; --success-soft: #0f2a1d; --warning: #fbbf24; --warning-soft: #33250b;
+      --danger: #f87171; --danger-soft: #3a1620; --info: #60a5fa; --info-soft: #142449;
+      --t-support: #fb923c; --t-cs: #34d399; --t-admin: #8d82ff; --t-owner: #fbbf24; --t-hidden: #94a3b8;
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 16px rgba(0, 0, 0, 0.35);
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 16px 38px rgba(0, 0, 0, 0.5);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      background-image: radial-gradient(1200px 500px at 10% -10%, color-mix(in srgb, var(--accent-a) 9%, transparent), transparent 60%),
+                        radial-gradient(900px 420px at 100% 0%, color-mix(in srgb, var(--accent-c) 6%, transparent), transparent 60%);
+      background-attachment: fixed;
+      color: var(--text); font-size: 14px; min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    a { color: var(--primary); }
+    * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted-light) 50%, transparent) transparent; }
+    svg { flex: 0 0 auto; }
+
+    /* ---- Header ------------------------------------------------------------ */
+    .app-header {
+      position: sticky; top: 0; z-index: 30;
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px clamp(12px, 2vw, 26px);
+      background: color-mix(in srgb, var(--surface) 82%, transparent);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--text); }
+    .brand-mark { width: 34px; height: 34px; border-radius: 11px; background: var(--accent-grad); box-shadow: var(--accent-glow); display: grid; place-items: center; color: #fff; }
+    .brand-mark svg { width: 18px; height: 18px; }
+    .brand-title { font-family: Caladea, Inter, sans-serif; font-size: 21px; font-weight: 700; letter-spacing: -.01em; line-height: 1; }
+    .brand-sub { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 3px; }
+    .header-spacer { flex: 1; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px;
+      border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text-soft);
+      font-weight: 650; font-size: 13px; cursor: pointer; text-decoration: none; white-space: nowrap;
+      transition: transform .15s var(--ease), box-shadow .15s var(--ease), filter .15s var(--ease), background-color .15s var(--ease), border-color .15s var(--ease);
+    }
+    .btn:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); color: var(--text); transform: translateY(-1px); }
+    .btn:active { transform: translateY(0) scale(.98); }
+    .btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
     .btn:disabled { opacity: .55; cursor: not-allowed; transform: none; filter: none; }
-    .btn:focus-visible, .top a.btn-secondary:focus-visible, .card:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(91, 76, 245, .32); }
-    .users-list { border: 1px solid var(--q-border); gap: 10px; }
-    .card { padding: 16px 18px; box-shadow: 0 1px 2px rgba(25, 22, 70, .05); }
-    .card:hover { border-color: rgba(91, 76, 245, .3); }
-    .card .avatar { width: 48px; height: 48px; border-radius: 14px; font-weight: 800; letter-spacing: .02em; }
-    .card .meta { gap: 5px; }
-    .card .meta strong { font-weight: 650; letter-spacing: -.01em; color: #13152c; }
-    .card .meta .role, .card .status { padding: 3px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 700; }
-    .avatar-preview { border-radius: 20px; background: var(--q-surface-soft); border-color: var(--q-border-strong); }
-    * { scrollbar-width: thin; scrollbar-color: rgba(100, 107, 142, .45) transparent; }
-    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } .btn:hover, .card:hover, .top a.btn-secondary:hover { transform: none; } }
+    .btn.primary { background: var(--accent-grad); border: 0; color: #fff; box-shadow: var(--accent-glow); }
+    .btn.primary:hover { filter: brightness(1.07); color: #fff; }
+    .btn.danger { background: var(--danger-soft); color: var(--danger); border-color: color-mix(in srgb, var(--danger) 30%, transparent); }
+    .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+    .btn.ghost { background: transparent; border-color: transparent; }
+    .btn.ghost:hover { background: var(--surface-muted); }
+    .btn.icon { width: 36px; padding: 0; }
+    .btn svg { width: 15px; height: 15px; }
+    .btn.sm { height: 30px; padding: 0 10px; font-size: 12.5px; border-radius: 9px; }
+
+    main { padding: 18px clamp(12px, 2vw, 26px) 48px; max-width: 1480px; margin: 0 auto; }
+
+    /* ---- Stats strip -------------------------------------------------------- */
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .stat {
+      position: relative; overflow: hidden; padding: 13px 15px; border-radius: 16px; text-align: left; cursor: pointer;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-xs);
+      transition: transform .15s var(--ease), box-shadow .15s var(--ease), border-color .15s var(--ease);
+    }
+    .stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); border-color: color-mix(in srgb, var(--tone) 35%, var(--border)); }
+    .stat:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+    .stat[aria-pressed="true"] { border-color: color-mix(in srgb, var(--tone) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 16%, transparent); }
+    .stat::after { content: ""; position: absolute; inset: auto -22px -32px auto; width: 92px; height: 92px; border-radius: 50%; background: color-mix(in srgb, var(--tone, var(--primary)) 11%, transparent); pointer-events: none; }
+    .stat-label { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-light); }
+    .stat-label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 18%, transparent); }
+    .stat-value { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin-top: 5px; font-variant-numeric: tabular-nums; }
+    .stat-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+
+    /* ---- Layout ------------------------------------------------------------- */
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 16px; align-items: start; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow-sm); }
+    .panel-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px 12px; }
+    .panel-head h2 { margin: 0; font-size: 15.5px; font-weight: 750; letter-spacing: -.012em; }
+    .panel-head p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+    .count-badge { padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--primary-soft); color: var(--primary-dark); font-variant-numeric: tabular-nums; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 0 18px 12px; }
+    .search-wrap { position: relative; flex: 1 1 260px; }
+    .search-wrap svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--muted-light); pointer-events: none; }
+    .search-wrap input { width: 100%; padding-left: 34px !important; padding-right: 34px !important; }
+    .kbd { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border-strong); color: var(--muted-light); background: var(--surface-muted); }
+    .search-wrap .kbd { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); }
+
+    .input, .select, .form-group input, .form-group select {
+      width: 100%; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-strong);
+      background: var(--surface-soft); color: var(--text); font-size: 13.5px;
+      transition: border-color .15s var(--ease), box-shadow .15s var(--ease), background-color .15s var(--ease);
+    }
+    .input:hover, .select:hover, .form-group input:hover, .form-group select:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border-strong)); }
+    .input:focus, .select:focus, .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); background: var(--surface); }
+    .form-group input:disabled, .form-group select:disabled { background: var(--surface-muted); color: var(--muted); cursor: not-allowed; }
+    input::placeholder { color: var(--muted-light); opacity: 1; }
+    .sort-select { width: auto; min-width: 150px; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 18px 14px; }
+    .chip {
+      --k: var(--primary);
+      display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; cursor: pointer;
+      border: 1px solid color-mix(in srgb, var(--k) 28%, var(--border)); background: var(--surface); color: var(--text-soft); font-size: 12px; font-weight: 650;
+      transition: background-color .15s var(--ease), border-color .15s var(--ease);
+    }
+    .chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--k); }
+    .chip:hover { border-color: color-mix(in srgb, var(--k) 55%, transparent); }
+    .chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+    .chip[aria-pressed="true"] { background: color-mix(in srgb, var(--k) 15%, var(--surface)); border-color: color-mix(in srgb, var(--k) 60%, transparent); color: var(--text); }
+    .chip .n { font-variant-numeric: tabular-nums; color: var(--muted-light); font-weight: 700; }
+
+    /* ---- User cards ---------------------------------------------------------- */
+    .users-list {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; align-content: start;
+      padding: 14px 18px 18px; border-top: 1px solid var(--border); background: var(--surface-soft);
+      border-radius: 0 0 20px 20px; max-height: calc(100vh - 330px); min-height: 220px; overflow-y: auto;
+    }
+    .list-note { grid-column: 1 / -1; padding: 34px 16px; border-radius: 14px; border: 1.5px dashed var(--border-strong); color: var(--muted); text-align: center; font-weight: 500; }
+    .list-note.error { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); background: var(--danger-soft); }
+    .skeleton { height: 76px; border-radius: 16px; background: linear-gradient(90deg, var(--surface-muted) 0%, var(--surface) 50%, var(--surface-muted) 100%); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; border: 1px solid var(--border); }
+    @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+    .card {
+      --tone: var(--t-support);
+      position: relative; display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; cursor: pointer;
+      padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-xs);
+      transition: transform .15s var(--ease), box-shadow .15s var(--ease), border-color .15s var(--ease), opacity .15s var(--ease);
+      animation: rise .28s var(--ease) both;
+    }
+    @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .card::before { content: ""; position: absolute; left: -1px; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--tone); }
+    .card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--tone) 35%, var(--border)); box-shadow: 0 12px 28px color-mix(in srgb, var(--tone) 14%, transparent), var(--shadow-xs); }
+    .card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+    .card.selected { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent), var(--shadow-sm); }
+    .card.is-disabled { opacity: .62; }
+    .card.is-disabled:hover { opacity: .9; }
+
+    .avatar {
+      position: relative; flex: 0 0 auto; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
+      color: #fff; font-size: 14.5px; font-weight: 800; letter-spacing: .02em; overflow: hidden;
+      background: var(--av, var(--accent-grad)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18);
+    }
+    .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .presence { position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px; border-radius: 50%; background: var(--success); border: 2.5px solid var(--surface); }
+    .presence.off { background: var(--muted-light); }
+    .avatar-wrap { position: relative; flex: 0 0 auto; }
+
+    .meta { min-width: 0; flex: 1; display: grid; gap: 4px; }
+    .name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .name-row strong { font-size: 14px; font-weight: 700; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .you-tag { font-size: 10.5px; font-weight: 800; color: var(--primary-dark); background: var(--primary-soft); padding: 1px 6px; border-radius: 6px; }
+    .sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .pill {
+      --k: var(--primary);
+      display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 7px; font-size: 11px; font-weight: 700; white-space: nowrap;
+      color: color-mix(in srgb, var(--k) 78%, var(--text)); background: color-mix(in srgb, var(--k) 13%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--k) 22%, transparent);
+    }
+    [data-theme="dark"] .pill { color: color-mix(in srgb, var(--k) 60%, #fff); }
+    .pill.status-off { --k: var(--danger); }
+    .chev { color: var(--muted-light); width: 16px; height: 16px; transition: transform .15s var(--ease), color .15s var(--ease); }
+    .card:hover .chev, .card.selected .chev { color: var(--primary); transform: translateX(2px); }
+
+    /* ---- Profile panel ------------------------------------------------------- */
+    .profile-panel { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; overflow-x: hidden; }
+    .profile-panel.swap { animation: fadeIn .22s var(--ease) both; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
+    .hero { position: relative; padding: 22px 20px 18px; text-align: center; border-bottom: 1px solid var(--border); overflow: hidden; }
+    .hero::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 78px; background: var(--hero, var(--accent-grad)); opacity: .9; }
+    .hero > * { position: relative; }
+    .hero .close { position: absolute; top: 10px; right: 10px; background: color-mix(in srgb, #000 22%, transparent); color: #fff; border: 0; }
+    .hero .close:hover { background: color-mix(in srgb, #000 35%, transparent); color: #fff; }
+    .avatar-preview {
+      width: 104px; height: 104px; margin: 18px auto 0; border-radius: 28px; display: grid; place-items: center; overflow: hidden;
+      background: var(--av, var(--accent-grad)); color: #fff; font-size: 32px; font-weight: 800; letter-spacing: .02em;
+      border: 4px solid var(--surface); box-shadow: var(--shadow);
+    }
+    .avatar-preview img { width: 100%; height: 100%; object-fit: cover; }
+    .hero h2 { margin: 12px 0 2px; font-size: 19px; font-weight: 800; letter-spacing: -.015em; }
+    .hero .handle { color: var(--muted); font-size: 12.5px; }
+    .hero .pills { justify-content: center; margin-top: 9px; }
+    .hero .button-row { justify-content: center; margin-top: 14px; }
+    .create-icon { width: 64px; height: 64px; margin: 14px auto 0; border-radius: 20px; display: grid; place-items: center; background: var(--surface); color: var(--primary); box-shadow: var(--shadow); border: 4px solid var(--surface); }
+    .create-icon svg { width: 28px; height: 28px; }
+
+    .section { padding: 16px 20px 4px; }
+    .section-title { font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted-light); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+    .section-title::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+    .form-grid { display: grid; gap: 12px; }
+    .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .form-group { display: grid; gap: 6px; }
+    .form-group label { font-size: 12.5px; font-weight: 650; color: var(--text-soft); }
+    .hint { font-size: 11.5px; color: var(--muted-light); line-height: 1.45; }
+    .pw-wrap { position: relative; }
+    .pw-wrap input { padding-right: 40px; }
+    .pw-toggle { position: absolute; right: 4px; top: 4px; height: 30px; width: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted-light); cursor: pointer; display: grid; place-items: center; }
+    .pw-toggle:hover { color: var(--text); background: var(--surface-muted); }
+    .pw-toggle svg { width: 16px; height: 16px; }
+    .meter { height: 5px; border-radius: 99px; background: var(--surface-muted); overflow: hidden; }
+    .meter i { display: block; height: 100%; width: 0; border-radius: 99px; transition: width .2s var(--ease), background-color .2s var(--ease); }
+
+    .button-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .panel-foot {
+      position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 14px 20px;
+      margin-top: 14px; border-top: 1px solid var(--border);
+      background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px); border-radius: 0 0 20px 20px;
+    }
+    .panel-foot .spacer { flex: 1; }
+    .message { min-height: 0; margin: 0 20px; font-size: 12.5px; font-weight: 600; border-radius: 10px; }
+    .message:not(:empty) { padding: 9px 12px; margin-top: 12px; background: var(--surface-muted); }
+    .message.ok { background: var(--success-soft); color: var(--success); }
+    .message.err { background: var(--danger-soft); color: var(--danger); }
+    .message.warn { background: var(--warning-soft); color: var(--warning); }
+    .message.info { background: var(--info-soft); color: var(--info); }
+    .meta-line { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 10px; font-size: 11.5px; color: var(--muted-light); }
+
+    .empty-state { padding: 54px 26px; text-align: center; color: var(--muted); }
+    .empty-art { width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 26px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
+    .empty-art svg { width: 38px; height: 38px; }
+    .empty-state h3 { margin: 0 0 6px; font-size: 16px; color: var(--text); letter-spacing: -.01em; }
+    .empty-state p { margin: 0 auto 16px; max-width: 280px; line-height: 1.55; font-size: 13px; }
+
+    /* ---- Admin tools --------------------------------------------------------- */
+    .tools-title { display: flex; align-items: center; gap: 10px; margin: 26px 2px 12px; }
+    .tools-title h2 { margin: 0; font-size: 15.5px; font-weight: 750; letter-spacing: -.012em; }
+    .tools-title span { color: var(--muted); font-size: 12.5px; }
+    .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    .tool { padding: 18px 20px 18px; }
+    .tool-head { display: flex; gap: 13px; align-items: flex-start; margin-bottom: 14px; }
+    .tool-icon { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, var(--surface)); }
+    .tool-icon svg { width: 20px; height: 20px; }
+    .tool-head h3 { margin: 0; font-size: 14.5px; font-weight: 750; letter-spacing: -.01em; }
+    .tool-head p { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+    .tool .message { margin-left: 0; margin-right: 0; }
+    .repair-list { margin-top: 10px; display: grid; gap: 6px; max-height: 280px; overflow-y: auto; }
+    .repair-row { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; padding: 9px 11px; border-radius: 11px; background: var(--surface-soft); border: 1px solid var(--border); font-size: 12.5px; }
+    .repair-row b { font-variant-numeric: tabular-nums; color: var(--primary-dark); }
+    .repair-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .repair-row small { grid-column: 2; color: var(--muted); }
+    .repair-note { font-size: 12.5px; color: var(--muted); padding: 4px 2px; }
+
+    /* ---- Toast ---------------------------------------------------------------- */
+    .toast-stack { position: fixed; right: 18px; bottom: 18px; z-index: 60; display: grid; gap: 8px; }
+    .toast {
+      display: flex; align-items: center; gap: 10px; min-width: 240px; max-width: 360px; padding: 11px 14px; border-radius: 13px;
+      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 13px; font-weight: 600;
+      animation: toastIn .25s var(--ease) both;
+    }
+    .toast i { width: 9px; height: 9px; border-radius: 50%; background: var(--success); flex: 0 0 auto; box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 18%, transparent); }
+    .toast.err i { background: var(--danger); box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 18%, transparent); }
+    .toast.out { animation: toastOut .2s var(--ease) both; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+    @keyframes toastOut { to { opacity: 0; transform: translateY(6px); } }
+
+    @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .profile-panel { position: static; max-height: none; } .users-list { max-height: none; } }
+    @media (max-width: 640px) { .form-row { grid-template-columns: 1fr; } .tools { grid-template-columns: 1fr; } .brand-sub, .hide-sm { display: none; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
   </style>
 </head>
 <body>
-  <div class="page">
-    <div class="top">
-      <div>
-        <h1 class="title">Manage users</h1>
-        <p class="subtitle">Search, edit usernames, set roles, and upload avatars for your support team.</p>
-      </div>
-      <a class="btn-secondary" href="/">Back to board</a>
-    </div>
+  <header class="app-header">
+    <a class="brand" href="/" title="Back to the board">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+      <span><div class="brand-title">Manage users</div><div class="brand-sub">Support Kanban · accounts, roles and teams</div></span>
+    </a>
+    <div class="header-spacer"></div>
+    <button class="btn icon" id="themeButton" type="button" title="Switch light / dark" aria-label="Switch light or dark theme"></button>
+    <button class="btn" id="refreshButton" type="button" title="Reload the user list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span class="hide-sm">Refresh</span></button>
+    <a class="btn" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Back to board</a>
+  </header>
 
-    <div class="panel-grid">
+  <main>
+    <section class="stats" id="stats" aria-label="Team at a glance"></section>
+
+    <div class="layout">
       <section class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>Users</h2>
-            <p>Search users and select a profile to edit.</p>
+        <div class="panel-head">
+          <div style="flex:1">
+            <h2>Team members <span class="count-badge" id="countBadge">0</span></h2>
+            <p>Pick someone to edit their details, role, team or photo.</p>
           </div>
-          <button class="btn btn-secondary" id="refreshButton" type="button">Refresh</button>
+          <button class="btn primary" id="createButton" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New user</button>
         </div>
-
-        <div class="search-row">
-          <input id="searchInput" type="search" placeholder="Search by username, name, email, or role" autocomplete="off" />
-          <button class="btn btn-primary" id="createButton" type="button">Create user</button>
+        <div class="toolbar">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input class="input" id="searchInput" type="search" placeholder="Search by name, username, email, role or team" autocomplete="off" />
+            <span class="kbd">/</span>
+          </div>
+          <select class="select sort-select" id="sortSelect" aria-label="Sort users">
+            <option value="name">Sort: name A-Z</option>
+            <option value="team">Sort: by team</option>
+            <option value="newest">Sort: newest first</option>
+            <option value="status">Sort: active first</option>
+          </select>
         </div>
-
-        <div id="usersList" class="users-list">Loading users...</div>
+        <div class="chips" id="chips" role="group" aria-label="Filter users"></div>
+        <div id="usersList" class="users-list" aria-live="polite"></div>
       </section>
 
-      <aside class="panel profile-panel" id="profilePanel">
-        <div class="empty-state">
-          <div class="avatar">👤</div>
-          <h3>No user selected</h3>
-          <p>Select a user to edit details, change username, update password, and manage profile photo.</p>
-        </div>
-      </aside>
+      <aside class="panel profile-panel" id="profilePanel"></aside>
     </div>
 
-    <section class="panel" id="repairPanel" style="margin-top:22px;">
-      <div class="panel-header">
-        <div>
-          <h2>Restore wrongly re-opened tickets</h2>
-          <p>Finds resolved tickets that were moved out of Resolved in the chosen window without the client writing back, and puts them back to Resolved. Preview first - nothing changes until you press Restore.</p>
+    <div class="tools-title"><h2>Admin tools</h2><span>Board-wide fixes. Each one previews or asks before changing anything.</span></div>
+    <div class="tools">
+      <section class="panel tool" id="repairPanel" style="--tone: var(--t-cs)">
+        <div class="tool-head">
+          <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <div>
+            <h3>Restore wrongly re-opened tickets</h3>
+            <p>Finds resolved tickets moved out of Resolved in this window without the client writing back, and puts them back. Preview first: nothing changes until you press Restore.</p>
+          </div>
         </div>
-      </div>
-      <div class="form-row" style="max-width:640px;">
-        <div class="form-group"><label for="repairSince">From</label><input id="repairSince" type="datetime-local" /></div>
-        <div class="form-group"><label for="repairUntil">To</label><input id="repairUntil" type="datetime-local" /></div>
-      </div>
-      <div class="button-row" style="margin-top:14px;">
-        <button class="btn btn-secondary" id="repairPreview" type="button">Preview</button>
-        <button class="btn btn-primary" id="repairApply" type="button" disabled>Restore</button>
-      </div>
-      <div class="message" id="repairMessage"></div>
-      <div id="repairList" class="help-text"></div>
-    </section>
+        <div class="form-row">
+          <div class="form-group"><label for="repairSince">From</label><input id="repairSince" type="datetime-local" /></div>
+          <div class="form-group"><label for="repairUntil">To</label><input id="repairUntil" type="datetime-local" /></div>
+        </div>
+        <div class="button-row" style="margin-top:12px;">
+          <button class="btn" id="repairPreview" type="button">Preview</button>
+          <button class="btn primary" id="repairApply" type="button" disabled>Restore</button>
+        </div>
+        <div class="message" id="repairMessage"></div>
+        <div id="repairList" class="repair-list"></div>
+      </section>
 
-    <section class="panel" id="slaBaselinePanel" style="margin-top:22px;">
-      <div class="panel-header">
-        <div>
-          <h2>Start the SLA live from the baseline</h2>
-          <p>Tickets resolved before the baseline already count as met. This restarts the SLA clock of every ticket still open from the baseline, so the backlog is measured live from there too. The server does this by itself on its first start with the baseline, once per database; pressing it only says when it ran.</p>
+      <section class="panel tool" id="slaBaselinePanel" style="--tone: var(--t-support)">
+        <div class="tool-head">
+          <div class="tool-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg></div>
+          <div>
+            <h3>Start the SLA live from the baseline</h3>
+            <p>Tickets resolved before the baseline already count as met. This restarts the SLA clock of every ticket still open from the baseline. The server does it by itself once per database; pressing it only tells you when it ran.</p>
+          </div>
         </div>
-      </div>
-      <div class="button-row" style="margin-top:14px;">
-        <button class="btn btn-primary" id="slaBaselineRun" type="button">Restart open SLA clocks</button>
-      </div>
-      <div class="message" id="slaBaselineMessage"></div>
-    </section>
-  </div>
+        <div class="button-row">
+          <button class="btn primary" id="slaBaselineRun" type="button">Restart open SLA clocks</button>
+        </div>
+        <div class="message" id="slaBaselineMessage"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast-stack" id="toasts" aria-live="polite"></div>
 
   <script>
-    const state = { users: [], currentUser: null, selectedUserId: null, avatarDataUrl: null, avatarRemoved: false, isSaving: false, profilePanelMode: 'view' };
+    const state = { users: [], currentUser: null, selectedUserId: null, avatarDataUrl: null, avatarRemoved: false, isSaving: false, profilePanelMode: 'view', filter: 'all', loaded: false };
     const elements = {
       usersList: document.getElementById('usersList'),
       searchInput: document.getElementById('searchInput'),
+      sortSelect: document.getElementById('sortSelect'),
       refreshButton: document.getElementById('refreshButton'),
       createButton: document.getElementById('createButton'),
-      profilePanel: document.getElementById('profilePanel')
+      profilePanel: document.getElementById('profilePanel'),
+      stats: document.getElementById('stats'),
+      chips: document.getElementById('chips'),
+      countBadge: document.getElementById('countBadge'),
+      themeButton: document.getElementById('themeButton')
+    };
+
+    const ICONS = {
+      sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+      moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+      chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>',
+      close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+      eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+      camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+      trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
+      userPlus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>',
+      user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>',
+      alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>'
     };
 
     function escapeHtml(value) {
@@ -214,13 +435,57 @@
         body: options.body ? JSON.stringify(options.body) : undefined
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Request failed');
+      if (!response.ok) throw new Error(friendlyError(payload.error) || 'Request failed');
       return payload;
     }
 
+    // Server error codes in plain words.
+    function friendlyError(code) {
+      const map = {
+        username_and_password_required: 'A username and a password are both needed.',
+        username_already_exists: 'That username is already taken.',
+        password_too_short: 'The password needs at least 8 characters.',
+        owner_required: 'Only an owner can do that.',
+        invalid_role: 'Pick a valid role.',
+        invalid_team: 'Pick a valid team.'
+      };
+      return map[code] || code;
+    }
+
+    function toast(text, kind = 'ok') {
+      const box = document.getElementById('toasts');
+      const el = document.createElement('div');
+      el.className = 'toast' + (kind === 'err' ? ' err' : '');
+      el.innerHTML = `<i></i><span>${escapeHtml(text)}</span>`;
+      box.append(el);
+      setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 220); }, 3200);
+    }
+
+    function setMessage(el, text, kind = '') {
+      if (!el) return;
+      el.textContent = text || '';
+      el.className = 'message' + (kind ? ' ' + kind : '');
+    }
+
+    // Theme toggle, shared with the board through the same localStorage key.
+    function paintThemeButton() {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      elements.themeButton.innerHTML = dark ? ICONS.sun : ICONS.moon;
+    }
+    elements.themeButton.addEventListener('click', () => {
+      const dark = document.documentElement.dataset.theme !== 'dark';
+      if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+      try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (_) {}
+      paintThemeButton();
+    });
+    paintThemeButton();
+
     function setUsersMessage(message, isError = false) {
-      elements.usersList.innerHTML = `<div class="help-text">${escapeHtml(message)}</div>`;
-      elements.usersList.style.color = isError ? '#b91c1c' : '#475569';
+      elements.usersList.innerHTML = `<div class="list-note${isError ? ' error' : ''}">${escapeHtml(message)}</div>`;
+    }
+
+    function showSkeleton() {
+      elements.usersList.innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton"></div>').join('');
     }
 
     function getSelectedUser() {
@@ -270,123 +535,295 @@
       return labels[role] || role || 'Support';
     }
 
+    function roleTone(role) {
+      return { owner: 'var(--t-owner)', admin: 'var(--t-admin)', cs: 'var(--t-cs)' }[role] || 'var(--t-support)';
+    }
+
+    function teamTone(team) {
+      return { cs: 'var(--t-cs)', support: 'var(--t-support)', hidden: 'var(--t-hidden)' }[team] || 'var(--t-hidden)';
+    }
+
+    // The card's accent: the team if there is one, otherwise the role.
+    function userTone(user) {
+      if (user.isActive === false) return 'var(--muted-light)';
+      return user.team ? teamTone(user.team) : roleTone(user.role);
+    }
+
+    // A steady, distinct gradient per person, so initials are easy to tell apart.
+    const AVATAR_GRADS = [
+      ['#6d5efc', '#a855f7'], ['#2563eb', '#06b6d4'], ['#059669', '#34d399'], ['#ea580c', '#f59e0b'],
+      ['#db2777', '#f472b6'], ['#0e7490', '#22d3ee'], ['#7c3aed', '#ec4899'], ['#15803d', '#84cc16'],
+      ['#b45309', '#f97316'], ['#1d4ed8', '#818cf8'], ['#be123c', '#fb7185'], ['#0f766e', '#2dd4bf']
+    ];
+    function avatarGradient(user) {
+      const key = String(user?.username || user?.displayName || '?');
+      let h = 0;
+      for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+      const [a, b] = AVATAR_GRADS[h % AVATAR_GRADS.length];
+      return `linear-gradient(135deg, ${a}, ${b})`;
+    }
+
+    function initials(user) {
+      const name = String(user?.displayName || user?.username || '?').trim();
+      const parts = name.split(/[\s._-]+/).filter(Boolean);
+      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+      return name.slice(0, 2).toUpperCase();
+    }
+
+    // Avatar markup: initials underneath, the photo on top; a photo that fails
+    // to load simply removes itself and leaves the initials.
+    function avatarInner(user) {
+      const img = user.avatarUrl ? `<img src="${escapeHtml(user.avatarUrl)}" alt="" loading="lazy">` : '';
+      return `${escapeHtml(initials(user))}${img}`;
+    }
+
+    // The page's security policy blocks inline onerror handlers, so a photo
+    // that fails to load is removed here instead, leaving the initials.
+    document.addEventListener('error', e => {
+      if (e.target instanceof HTMLImageElement && e.target.closest('.avatar')) e.target.remove();
+    }, true);
+
+    function pillHtml(text, tone, extraClass = '') {
+      return `<span class="pill ${extraClass}" style="--k:${tone}">${escapeHtml(text)}</span>`;
+    }
+
+    function userPills(user) {
+      const out = [pillHtml(roleLabel(user.role), roleTone(user.role))];
+      if (user.team) out.push(pillHtml(teamLabel(user.team), teamTone(user.team)));
+      if (user.isActive === false) out.push(pillHtml('Disabled', 'var(--danger)', 'status-off'));
+      return out.join('');
+    }
+
+    function formatDate(value) {
+      if (!value) return '';
+      const d = new Date(value);
+      return isNaN(d) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    // ---- Filters and stats -------------------------------------------------
+    const FILTERS = [
+      { key: 'all', label: 'Everyone', tone: 'var(--primary)', test: () => true },
+      { key: 'support', label: 'Support team', tone: 'var(--t-support)', test: u => u.team === 'support' },
+      { key: 'cs', label: 'CS team', tone: 'var(--t-cs)', test: u => u.team === 'cs' },
+      { key: 'admin', label: 'Admins & owners', tone: 'var(--t-admin)', test: u => u.role === 'admin' || u.role === 'owner' },
+      { key: 'hidden', label: 'Service accounts', tone: 'var(--t-hidden)', test: u => u.team === 'hidden' },
+      { key: 'disabled', label: 'Disabled', tone: 'var(--danger)', test: u => u.isActive === false }
+    ];
+    function filterDef(key) { return FILTERS.find(f => f.key === key) || FILTERS[0]; }
+
+    function setFilter(key) {
+      state.filter = state.filter === key && key !== 'all' ? 'all' : key;
+      renderUsers();
+    }
+
+    function renderStats() {
+      const users = state.users;
+      const active = users.filter(u => u.isActive !== false).length;
+      const count = key => users.filter(filterDef(key).test).length;
+      const tiles = [
+        { key: 'all', label: 'Everyone', value: users.length, sub: `${active} active`, tone: 'var(--primary)' },
+        { key: 'support', label: 'Support', value: count('support'), sub: 'on the assignee list', tone: 'var(--t-support)' },
+        { key: 'cs', label: 'CS', value: count('cs'), sub: 'on the CS owner list', tone: 'var(--t-cs)' },
+        { key: 'admin', label: 'Admins', value: count('admin'), sub: 'admins and owners', tone: 'var(--t-admin)' },
+        { key: 'disabled', label: 'Disabled', value: count('disabled'), sub: 'cannot sign in', tone: 'var(--danger)' }
+      ];
+      elements.stats.innerHTML = tiles.map(t => `
+        <button class="stat" type="button" data-filter="${t.key}" aria-pressed="${state.filter === t.key}" style="--tone:${t.tone}">
+          <div class="stat-label">${escapeHtml(t.label)}</div>
+          <div class="stat-value">${t.value}</div>
+          <div class="stat-sub">${escapeHtml(t.sub)}</div>
+        </button>`).join('');
+      elements.chips.innerHTML = FILTERS.map(f => `
+        <button class="chip" type="button" data-filter="${f.key}" aria-pressed="${state.filter === f.key}" style="--k:${f.tone}">${escapeHtml(f.label)} <span class="n">${count(f.key)}</span></button>`).join('');
+    }
+    elements.stats.addEventListener('click', e => { const b = e.target.closest('[data-filter]'); if (b) setFilter(b.dataset.filter); });
+    elements.chips.addEventListener('click', e => { const b = e.target.closest('[data-filter]'); if (b) setFilter(b.dataset.filter); });
+
+    function sortUsers(list) {
+      const mode = elements.sortSelect.value;
+      const name = u => String(u.displayName || u.username || '').toLowerCase();
+      const teamOrder = u => ({ support: 0, cs: 1, '': 2, hidden: 3 })[u.team || ''] ?? 2;
+      return list.sort((a, b) => {
+        if (mode === 'newest') return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+        if (mode === 'team') return teamOrder(a) - teamOrder(b) || name(a).localeCompare(name(b));
+        if (mode === 'status') return (a.isActive === false) - (b.isActive === false) || name(a).localeCompare(name(b));
+        return name(a).localeCompare(name(b));
+      });
+    }
+
     function renderUsers() {
+      renderStats();
+      if (!state.loaded) return;
       const query = elements.searchInput.value.trim().toLowerCase();
+      const test = filterDef(state.filter).test;
       const visible = state.users.filter(user => {
-        const text = [user.username, user.displayName, user.email, user.role, teamLabel(user.team)].filter(Boolean).join(' ').toLowerCase();
+        if (!test(user)) return false;
+        const text = [user.username, user.displayName, user.email, user.role, roleLabel(user.role), teamLabel(user.team)].filter(Boolean).join(' ').toLowerCase();
         return text.includes(query);
       });
-      if (!visible.length) {
-        setUsersMessage('No users match your search.');
+      elements.countBadge.textContent = visible.length === state.users.length ? String(visible.length) : `${visible.length} / ${state.users.length}`;
+      if (!state.users.length) {
+        setUsersMessage('No users yet. Press "New user" to add the first one.');
         return;
       }
-      elements.usersList.innerHTML = '';
-      visible.sort((a, b) => a.username.localeCompare(b.username)).forEach(user => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'card' + (state.selectedUserId === user.id ? ' selected' : '');
-        card.addEventListener('click', () => selectUser(user.id));
+      if (!visible.length) {
+        setUsersMessage(query ? `Nobody matches "${elements.searchInput.value.trim()}".` : 'Nobody in this group.');
+        return;
+      }
+      elements.usersList.innerHTML = sortUsers(visible).map((user, i) => {
+        const selected = state.selectedUserId === user.id;
+        const isMe = currentUserIsSelectedUser(user);
+        return `
+          <button type="button" class="card${selected ? ' selected' : ''}${user.isActive === false ? ' is-disabled' : ''}" data-user-id="${escapeHtml(user.id)}" style="--tone:${userTone(user)};animation-delay:${Math.min(i, 14) * 18}ms" aria-pressed="${selected}">
+            <span class="avatar-wrap">
+              <span class="avatar" style="--av:${avatarGradient(user)}">${avatarInner(user)}</span>
+              <span class="presence${user.isActive === false ? ' off' : ''}" title="${user.isActive === false ? 'Disabled' : 'Active'}"></span>
+            </span>
+            <span class="meta">
+              <span class="name-row"><strong>${escapeHtml(user.displayName || user.username)}</strong>${isMe ? '<span class="you-tag">You</span>' : ''}</span>
+              <span class="sub">@${escapeHtml(user.username)}${user.email ? ' · ' + escapeHtml(user.email) : ''}</span>
+              <span class="pills">${userPills(user)}</span>
+            </span>
+            ${ICONS.chev}
+          </button>`;
+      }).join('');
+    }
 
-        const userInfo = document.createElement('div');
-        userInfo.className = 'user-info';
-        const avatar = document.createElement('div');
-        avatar.className = 'avatar';
-        if (user.avatarUrl) {
-          const img = document.createElement('img');
-          img.src = user.avatarUrl;
-          img.alt = escapeHtml(user.displayName || user.username);
-          avatar.appendChild(img);
-        } else {
-          avatar.textContent = (user.displayName || user.username || '?').slice(0, 2).toUpperCase();
-        }
+    elements.usersList.addEventListener('click', e => {
+      const card = e.target.closest('[data-user-id]');
+      if (card) selectUser(card.dataset.userId);
+    });
 
-        const meta = document.createElement('div');
-        meta.className = 'meta';
-        const nameRow = document.createElement('div');
-        nameRow.className = 'name-row';
-        const name = document.createElement('strong');
-        name.textContent = user.displayName || user.username;
-        const role = document.createElement('span');
-        role.className = 'role';
-        role.textContent = roleLabel(user.role);
-        if (user.role === 'owner') {
-          role.style.background = '#fef3c7';
-          role.style.color = '#92400e';
-        }
-        nameRow.append(name, role);
-        if (user.team) {
-          const team = document.createElement('span');
-          team.className = 'role';
-          team.style.background = user.team === 'cs' ? '#ecfdf5' : (user.team === 'hidden' ? '#f1f5f9' : '#fff7ed');
-          team.style.color = user.team === 'cs' ? '#047857' : (user.team === 'hidden' ? '#475569' : '#c2410c');
-          team.textContent = teamLabel(user.team);
-          nameRow.append(team);
-        }
+    function swapPanel(html) {
+      const panel = elements.profilePanel;
+      panel.classList.remove('swap');
+      panel.innerHTML = html;
+      void panel.offsetWidth;
+      panel.classList.add('swap');
+      panel.scrollTop = 0;
+    }
 
-        const subtitle = document.createElement('div');
-        subtitle.className = 'subtitle';
-        subtitle.textContent = `${user.username} · ${user.email || 'No email'}`;
-        meta.append(nameRow, subtitle);
-        userInfo.append(avatar, meta);
+    function emptyPanelHtml(title, text, icon = ICONS.user, withCreate = true) {
+      return `
+        <div class="empty-state">
+          <div class="empty-art">${icon}</div>
+          <h3>${escapeHtml(title)}</h3>
+          <p>${escapeHtml(text)}</p>
+          ${withCreate ? `<button class="btn primary" type="button" data-empty-create>${ICONS.userPlus}New user</button>` : ''}
+        </div>`;
+    }
+    elements.profilePanel.addEventListener('click', e => {
+      if (e.target.closest('[data-empty-create]')) openCreate();
+    });
 
-        const status = document.createElement('div');
-        status.className = 'status';
-        status.textContent = user.isActive ? 'Active' : 'Disabled';
-
-        card.append(userInfo, status);
-        elements.usersList.append(card);
+    // Password field with a show/hide eye and a small strength bar.
+    function passwordFieldHtml(id, label, placeholder, autocomplete) {
+      return `
+        <div class="form-group">
+          <label for="${id}">${label}</label>
+          <div class="pw-wrap">
+            <input id="${id}" type="password" placeholder="${escapeHtml(placeholder)}" autocomplete="${autocomplete}" />
+            <button class="pw-toggle" type="button" data-pw-toggle="${id}" title="Show or hide" aria-label="Show or hide the password">${ICONS.eye}</button>
+          </div>
+          <div class="meter"><i id="${id}Meter"></i></div>
+          <div class="hint" id="${id}Hint">At least 8 characters.</div>
+        </div>`;
+    }
+    function wirePasswordField(id) {
+      const input = document.getElementById(id);
+      const meter = document.getElementById(id + 'Meter');
+      const hint = document.getElementById(id + 'Hint');
+      document.querySelector(`[data-pw-toggle="${id}"]`).addEventListener('click', () => {
+        input.type = input.type === 'password' ? 'text' : 'password';
+        input.focus();
       });
+      input.addEventListener('input', () => {
+        const v = input.value;
+        if (!v) { meter.style.width = '0'; hint.textContent = hint.dataset.empty || 'At least 8 characters.'; return; }
+        let score = 0;
+        if (v.length >= 8) score++;
+        if (v.length >= 12) score++;
+        if (/[a-z]/.test(v) && /[A-Z]/.test(v)) score++;
+        if (/\d/.test(v)) score++;
+        if (/[^A-Za-z0-9]/.test(v)) score++;
+        const levels = [
+          ['18%', 'var(--danger)', 'Too short: at least 8 characters.'],
+          ['35%', 'var(--danger)', 'Weak.'],
+          ['55%', 'var(--t-owner)', 'Fair.'],
+          ['75%', 'var(--t-cs)', 'Good.'],
+          ['90%', 'var(--success)', 'Strong.'],
+          ['100%', 'var(--success)', 'Very strong.']
+        ];
+        const [w, c, t] = v.length < 8 ? levels[0] : levels[Math.max(1, score)];
+        meter.style.width = w; meter.style.background = c; hint.textContent = t;
+      });
+      return input;
+    }
+
+    function openCreate() {
+      state.profilePanelMode = 'create';
+      state.selectedUserId = null;
+      renderUsers();
+      renderProfilePanel();
+      setTimeout(() => document.getElementById('newUsername')?.focus(), 60);
     }
 
     function renderCreateUserPanel() {
       state.avatarDataUrl = null;
       state.avatarRemoved = false;
-      elements.profilePanel.innerHTML = `
-        <div class="panel-header">
-          <div>
-            <h2>Create new user</h2>
-            <p>Add a new CS, Support, or admin account.</p>
+      swapPanel(`
+        <div class="hero">
+          <button class="btn icon sm close" id="cancelCreateTop" type="button" title="Close" aria-label="Close">${ICONS.close}</button>
+          <div class="create-icon">${ICONS.userPlus}</div>
+          <h2>New user</h2>
+          <div class="handle">Add a Support, CS or admin account.</div>
+        </div>
+        <div class="section">
+          <div class="section-title">Identity</div>
+          <div class="form-grid">
+            <div class="form-group"><label for="newUsername">Username</label><input id="newUsername" type="text" autocomplete="username" placeholder="e.g. mez" /><div class="hint">Used to sign in and shown on the board.</div></div>
+            <div class="form-group"><label for="newDisplayName">Display name</label><input id="newDisplayName" type="text" autocomplete="name" placeholder="Full name" /></div>
+            <div class="form-group"><label for="newEmail">Email</label><input id="newEmail" type="email" autocomplete="email" placeholder="name@company.com" /></div>
           </div>
         </div>
-        <div class="form-grid">
-          <div class="form-group"><label for="newUsername">Username</label><input id="newUsername" type="text" autocomplete="username" /></div>
-          <div class="form-group"><label for="newDisplayName">Display name</label><input id="newDisplayName" type="text" autocomplete="name" /></div>
-          <div class="form-group"><label for="newEmail">Email</label><input id="newEmail" type="email" autocomplete="email" /></div>
+        <div class="section">
+          <div class="section-title">Access</div>
           <div class="form-row">
             <div class="form-group"><label for="newRole">Role</label><select id="newRole">${roleOptionsHtml(currentUserIsOwner())}</select></div>
             <div class="form-group"><label for="newTeam">Team</label><select id="newTeam">${teamOptionsHtml()}</select></div>
           </div>
-          <div class="form-group"><label for="newPassword">Password</label><input id="newPassword" type="password" autocomplete="new-password" /></div>
+          <div class="hint" style="margin-top:8px">The team decides which board list they appear in: Support assignees, CS owners, or neither.</div>
         </div>
-        <div class="button-row" style="justify-content:flex-end;gap:10px;margin-top:18px;">
-          <button class="btn btn-secondary" id="cancelCreate" type="button">Cancel</button>
-          <button class="btn btn-primary" id="submitCreate" type="button">Create user</button>
+        <div class="section">
+          <div class="section-title">Password</div>
+          ${passwordFieldHtml('newPassword', 'Password', 'At least 8 characters', 'new-password')}
         </div>
-        <p class="help-text">Use this form to create a new support account without leaving the current page.</p>
         <div class="message" id="createMessage"></div>
-      `;
+        <div class="panel-foot">
+          <button class="btn ghost" id="cancelCreate" type="button">Cancel</button>
+          <span class="spacer"></span>
+          <button class="btn primary" id="submitCreate" type="button">${ICONS.userPlus}Create user</button>
+        </div>
+      `);
 
       const inputUsername = document.getElementById('newUsername');
       const inputDisplayName = document.getElementById('newDisplayName');
       const inputEmail = document.getElementById('newEmail');
       const inputRole = document.getElementById('newRole');
-      const inputPassword = document.getElementById('newPassword');
+      const inputPassword = wirePasswordField('newPassword');
       const inputTeam = document.getElementById('newTeam');
+      inputRole.value = 'support';
       inputTeam.value = ['cs', 'support'].includes(inputRole.value) ? inputRole.value : '';
       followRoleWithTeam(inputRole, inputTeam);
       const createMessage = document.getElementById('createMessage');
       const submitCreate = document.getElementById('submitCreate');
-      const cancelCreate = document.getElementById('cancelCreate');
 
-      const resetMessage = () => {
-        createMessage.textContent = '';
-        createMessage.style.color = '#475569';
-      };
-
-      cancelCreate.addEventListener('click', () => {
+      const cancel = () => {
         state.profilePanelMode = 'view';
         renderProfilePanel();
-      });
+      };
+      document.getElementById('cancelCreate').addEventListener('click', cancel);
+      document.getElementById('cancelCreateTop').addEventListener('click', cancel);
 
       submitCreate.addEventListener('click', async () => {
         const username = inputUsername.value.trim();
@@ -397,39 +834,34 @@
         const team = inputTeam.value;
 
         if (!username) {
-          createMessage.textContent = 'Username is required.';
-          createMessage.style.color = '#b91c1c';
+          setMessage(createMessage, 'A username is needed.', 'err');
+          inputUsername.focus();
           return;
         }
         if (!password || password.length < 8) {
-          createMessage.textContent = 'Password must be at least 8 characters.';
-          createMessage.style.color = '#b91c1c';
+          setMessage(createMessage, 'The password needs at least 8 characters.', 'err');
+          inputPassword.focus();
           return;
         }
-        resetMessage();
+        setMessage(createMessage, '');
         submitCreate.disabled = true;
         submitCreate.textContent = 'Creating...';
 
         try {
-          await api('/api/admin/users', {
+          const created = await api('/api/admin/users', {
             method: 'POST',
             body: { username, password, displayName, email, role, team }
           });
-          createMessage.textContent = 'User created successfully.';
-          createMessage.style.color = '#16a34a';
-          inputUsername.value = '';
-          inputDisplayName.value = '';
-          inputEmail.value = '';
-          inputPassword.value = '';
+          toast(`${displayName || username} was added.`);
           state.profilePanelMode = 'view';
+          const newId = created?.user?.id;
           await loadUsers();
-          renderProfilePanel();
+          if (newId && state.users.some(u => u.id === newId)) selectUser(newId);
+          else renderProfilePanel();
         } catch (error) {
-          createMessage.textContent = error.message || 'Unable to create user.';
-          createMessage.style.color = '#b91c1c';
-        } finally {
+          setMessage(createMessage, error.message || 'Unable to create the user.', 'err');
           submitCreate.disabled = false;
-          submitCreate.textContent = 'Create user';
+          submitCreate.innerHTML = `${ICONS.userPlus}Create user`;
         }
       });
     }
@@ -442,52 +874,62 @@
 
       const user = getSelectedUser();
       if (!user) {
-        elements.profilePanel.innerHTML = `
-          <div class="empty-state">
-            <div class="avatar">👤</div>
-            <h3>No user selected</h3>
-            <p>Select a user to edit details, change username, update password, and manage profile photo.</p>
-          </div>`;
+        if (!state.loaded) { elements.profilePanel.innerHTML = emptyPanelHtml('Loading the team...', 'One moment.', ICONS.user, false); return; }
+        swapPanel(state.users.length
+          ? emptyPanelHtml('Pick someone', 'Select a team member on the left to edit their details, role, team, password or photo.')
+          : emptyPanelHtml('No users yet', 'Create a user to start managing accounts.'));
         return;
       }
 
       state.avatarDataUrl = null;
       state.avatarRemoved = false;
+      const isMe = currentUserIsSelectedUser(user);
 
-      elements.profilePanel.innerHTML = `
-        <div class="panel-header">
-          <div>
-            <h2>${escapeHtml(user.displayName || user.username)}</h2>
-            <p>Editing profile for ${escapeHtml(user.username)}</p>
-          </div>
-          <button class="btn btn-secondary" id="closeProfile" type="button">Close</button>
-        </div>
-        <div class="avatar-box">
-          <div class="avatar-preview" id="avatarPreview"></div>
+      swapPanel(`
+        <div class="hero" style="--hero:${avatarGradient(user)}">
+          <button class="btn icon sm close" id="closeProfile" type="button" title="Close" aria-label="Close">${ICONS.close}</button>
+          <div class="avatar-preview" id="avatarPreview" style="--av:${avatarGradient(user)}"></div>
+          <h2>${escapeHtml(user.displayName || user.username)}${isMe ? ' <span class="you-tag">You</span>' : ''}</h2>
+          <div class="handle">@${escapeHtml(user.username)}${user.email ? ' · ' + escapeHtml(user.email) : ''}</div>
+          <div class="pills">${userPills(user)}</div>
           <div class="button-row">
-            <button class="btn btn-secondary" type="button" id="uploadAvatar">Upload picture</button>
-            <button class="btn btn-danger" type="button" id="removeAvatar">Remove picture</button>
+            <button class="btn sm" type="button" id="uploadAvatar">${ICONS.camera}Upload photo</button>
+            <button class="btn sm ghost" type="button" id="removeAvatar">Remove photo</button>
           </div>
           <input type="file" id="avatarInput" accept="image/png,image/jpeg,image/webp" style="display:none" />
+          <div class="meta-line">${user.createdAt ? `<span>Joined ${escapeHtml(formatDate(user.createdAt))}</span>` : ''}${user.updatedAt ? `<span>Updated ${escapeHtml(formatDate(user.updatedAt))}</span>` : ''}</div>
         </div>
-        <div class="form-grid">
-          <div class="form-group"><label for="inputUsername">Username</label><input id="inputUsername" type="text" value="${escapeHtml(user.username)}" autocomplete="username" /></div>
-          <div class="form-group"><label for="inputDisplayName">Display name</label><input id="inputDisplayName" type="text" value="${escapeHtml(user.displayName || '')}" autocomplete="name" /></div>
-          <div class="form-group"><label for="inputEmail">Email</label><input id="inputEmail" type="email" value="${escapeHtml(user.email || '')}" autocomplete="email" /></div>
-          <div class="form-row">
-            <div class="form-group"><label for="inputRole">Role</label><select id="inputRole">${roleOptionsHtml(currentUserIsOwner() || isOwner(user))}</select></div>
-            <div class="form-group"><label for="inputStatus">Status</label><select id="inputStatus"><option value="true">Active</option><option value="false">Disabled</option></select></div>
+        <div class="section">
+          <div class="section-title">Identity</div>
+          <div class="form-grid">
+            <div class="form-group"><label for="inputUsername">Username</label><input id="inputUsername" type="text" value="${escapeHtml(user.username)}" autocomplete="username" /></div>
+            <div class="form-group"><label for="inputDisplayName">Display name</label><input id="inputDisplayName" type="text" value="${escapeHtml(user.displayName || '')}" autocomplete="name" placeholder="Full name" /></div>
+            <div class="form-group"><label for="inputEmail">Email</label><input id="inputEmail" type="email" value="${escapeHtml(user.email || '')}" autocomplete="email" placeholder="name@company.com" /></div>
           </div>
-          <div class="form-group"><label for="inputTeam">Team (board dropdowns)</label><select id="inputTeam">${teamOptionsHtml()}</select></div>
-          <div class="form-group"><label for="inputPassword">New password</label><input id="inputPassword" type="password" placeholder="Leave empty to keep current" autocomplete="new-password" /></div>
         </div>
-        <div class="button-row">
-          <button class="btn btn-primary" id="saveProfile" type="button">Save changes</button>
-          <button class="btn btn-danger" id="deleteProfile" type="button">Delete user</button>
+        <div class="section">
+          <div class="section-title">Access</div>
+          <div class="form-grid">
+            <div class="form-row">
+              <div class="form-group"><label for="inputRole">Role</label><select id="inputRole">${roleOptionsHtml(currentUserIsOwner() || isOwner(user))}</select></div>
+              <div class="form-group"><label for="inputStatus">Status</label><select id="inputStatus"><option value="true">Active</option><option value="false">Disabled</option></select></div>
+            </div>
+            <div class="form-group"><label for="inputTeam">Team (board lists)</label><select id="inputTeam">${teamOptionsHtml()}</select>
+              <div class="hint">Support puts them on the assignee list, CS on the CS owner list. Hidden is for service accounts: they keep their role and API token but never appear on the board. Disabling or deleting someone takes them off it.</div>
+            </div>
+          </div>
         </div>
-        <p class="help-text">Team decides which board dropdowns this person is listed in: CS owners, Support assignees, or neither. Hidden is for service accounts: they keep their role and API token but never appear on the board or get tickets. Disabling or deleting a user takes them off it. Username, role, and email can be changed here. Upload a PNG/JPG/WEBP avatar if you want a profile photo.</p>
+        <div class="section">
+          <div class="section-title">Password</div>
+          ${passwordFieldHtml('inputPassword', 'New password', 'Leave empty to keep the current one', 'new-password')}
+        </div>
         <div class="message" id="profileMessage"></div>
-      `;
+        <div class="panel-foot">
+          <button class="btn danger" id="deleteProfile" type="button">${ICONS.trash}Delete</button>
+          <span class="spacer"></span>
+          <button class="btn primary" id="saveProfile" type="button">Save changes</button>
+        </div>
+      `);
 
       const avatarPreview = document.getElementById('avatarPreview');
       const avatarInput = document.getElementById('avatarInput');
@@ -502,8 +944,10 @@
       const inputEmail = document.getElementById('inputEmail');
       const inputRole = document.getElementById('inputRole');
       const inputStatus = document.getElementById('inputStatus');
-      const inputPassword = document.getElementById('inputPassword');
+      const inputPassword = wirePasswordField('inputPassword');
       const inputTeam = document.getElementById('inputTeam');
+      document.getElementById('inputPasswordHint').dataset.empty = 'Leave empty to keep the current password.';
+      document.getElementById('inputPasswordHint').textContent = 'Leave empty to keep the current password.';
 
       inputRole.value = user.role;
       inputTeam.value = user.team || '';
@@ -514,19 +958,18 @@
         [inputUsername, inputDisplayName, inputEmail, inputRole, inputTeam, inputStatus, inputPassword, uploadAvatar, removeAvatar, saveProfile, deleteProfile].forEach(el => {
           if (el) el.disabled = true;
         });
-        profileMessage.textContent = 'Owner account: only an owner can change or delete this profile.';
-        profileMessage.style.color = '#92400e';
+        setMessage(profileMessage, 'Owner account: only an owner can change or delete this profile.', 'warn');
       }
 
       const updatePreview = url => {
-        avatarPreview.innerHTML = '';
+        avatarPreview.innerHTML = escapeHtml(initials(user));
         if (url) {
+          avatarPreview.innerHTML = '';
           const img = document.createElement('img');
           img.src = url;
-          img.alt = escapeHtml(user.username);
+          img.alt = '';
+          img.onerror = () => { avatarPreview.textContent = initials(user); };
           avatarPreview.append(img);
-        } else {
-          avatarPreview.textContent = 'No avatar';
         }
       };
 
@@ -537,16 +980,14 @@
         state.avatarRemoved = true;
         state.avatarDataUrl = null;
         updatePreview('');
-        profileMessage.textContent = 'Avatar will be removed on save.';
-        profileMessage.style.color = '#475569';
+        setMessage(profileMessage, 'The photo will be removed when you save.', 'info');
       });
 
       avatarInput.addEventListener('change', event => {
         const file = event.target.files?.[0];
         if (!file) return;
         if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) {
-          profileMessage.textContent = 'Only PNG, JPG, or WEBP images are supported.';
-          profileMessage.style.color = '#b91c1c';
+          setMessage(profileMessage, 'Only PNG, JPG or WEBP images work here.', 'err');
           return;
         }
         const reader = new FileReader();
@@ -554,8 +995,7 @@
           state.avatarDataUrl = reader.result;
           state.avatarRemoved = false;
           updatePreview(state.avatarDataUrl);
-          profileMessage.textContent = 'Avatar ready to save.';
-          profileMessage.style.color = '#2563eb';
+          setMessage(profileMessage, 'New photo ready. Press Save changes to keep it.', 'info');
         };
         reader.readAsDataURL(file);
       });
@@ -577,98 +1017,108 @@
           team: inputTeam.value,
           isActive: inputStatus.value === 'true'
         };
-        if (inputPassword.value.trim()) payload.password = inputPassword.value.trim();
+        if (inputPassword.value.trim()) {
+          if (inputPassword.value.trim().length < 8) {
+            setMessage(profileMessage, 'The new password needs at least 8 characters.', 'err');
+            inputPassword.focus();
+            return;
+          }
+          payload.password = inputPassword.value.trim();
+        }
         if (state.avatarRemoved) payload.avatarBase64 = null;
         else if (state.avatarDataUrl) payload.avatarBase64 = state.avatarDataUrl;
 
+        state.isSaving = true;
         saveProfile.disabled = true;
         saveProfile.textContent = 'Saving...';
-        profileMessage.textContent = '';
+        setMessage(profileMessage, '');
         try {
           await api(`/api/admin/users/${user.id}`, { method: 'PATCH', body: payload });
-          inputPassword.value = '';
-          profileMessage.textContent = 'Profile updated successfully.';
-          profileMessage.style.color = '#16a34a';
+          toast(`${payload.displayName || payload.username} was updated.`);
           await loadUsers();
         } catch (error) {
-          profileMessage.textContent = error.message;
-          profileMessage.style.color = '#b91c1c';
-        } finally {
+          setMessage(profileMessage, error.message, 'err');
           saveProfile.disabled = false;
           saveProfile.textContent = 'Save changes';
+        } finally {
+          state.isSaving = false;
         }
       });
 
       deleteProfile.addEventListener('click', async () => {
         if (ownerLocked) return;
-        if (!confirm(`Delete user ${user.username}? This cannot be undone.`)) return;
+        if (!confirm(`Delete ${user.displayName || user.username} (@${user.username})? This cannot be undone.`)) return;
         deleteProfile.disabled = true;
         deleteProfile.textContent = 'Deleting...';
         try {
           await api(`/api/admin/users/${user.id}`, { method: 'DELETE' });
+          toast(`${user.displayName || user.username} was deleted.`);
           state.selectedUserId = null;
           await loadUsers();
-          renderProfilePanel();
         } catch (error) {
-          profileMessage.textContent = error.message;
-          profileMessage.style.color = '#b91c1c';
-        } finally {
+          setMessage(profileMessage, error.message, 'err');
           deleteProfile.disabled = false;
-          deleteProfile.textContent = 'Delete user';
+          deleteProfile.innerHTML = `${ICONS.trash}Delete`;
         }
       });
     }
 
     function selectUser(userId) {
+      state.profilePanelMode = 'view';
       state.selectedUserId = userId;
       state.avatarDataUrl = null;
       state.avatarRemoved = false;
       renderUsers();
       renderProfilePanel();
+      if (window.matchMedia('(max-width: 1100px)').matches) elements.profilePanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     async function loadUsers() {
-      setUsersMessage('Loading users...');
+      if (!state.loaded) showSkeleton();
+      elements.refreshButton.disabled = true;
       try {
         const me = await api('/auth/me');
         state.currentUser = me.user || null;
         const data = await api('/api/admin/users');
         state.users = Array.isArray(data.users) ? data.users : [];
-        if (!state.users.length) {
-          setUsersMessage('No users available. Create one to get started.');
-          elements.profilePanel.innerHTML = `
-            <div class="empty-state">
-              <div class="avatar">👤</div>
-              <h3>No users yet</h3>
-              <p>Create a user to begin managing accounts.</p>
-            </div>`;
-          return;
-        }
-        renderUsers();
+        state.loaded = true;
         if (state.selectedUserId && !state.users.some(u => u.id === state.selectedUserId)) {
           state.selectedUserId = null;
         }
+        renderUsers();
         renderProfilePanel();
       } catch (error) {
+        state.loaded = false;
+        renderStats();
         setUsersMessage(error.message || 'Unable to load users.', true);
-        elements.profilePanel.innerHTML = `
-          <div class="empty-state">
-            <div class="avatar">⚠️</div>
-            <h3>Unable to load profile</h3>
-            <p>Check your session and refresh the page.</p>
-          </div>`;
+        swapPanel(emptyPanelHtml('Could not load the team', 'Check that you are still signed in, then press Refresh.', ICONS.alert, false));
+      } finally {
+        elements.refreshButton.disabled = false;
       }
     }
 
     elements.searchInput.addEventListener('input', renderUsers);
-    elements.refreshButton.addEventListener('click', loadUsers);
-    elements.createButton.addEventListener('click', () => {
-      state.profilePanelMode = 'create';
-      state.selectedUserId = null;
-      renderUsers();
-      renderProfilePanel();
+    elements.sortSelect.addEventListener('change', renderUsers);
+    elements.refreshButton.addEventListener('click', async () => { await loadUsers(); if (state.loaded) toast('User list refreshed.'); });
+    elements.createButton.addEventListener('click', openCreate);
+
+    // Keyboard: "/" jumps to search, Esc closes the side panel.
+    document.addEventListener('keydown', e => {
+      const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
+      if (e.key === '/' && !typing) { e.preventDefault(); elements.searchInput.focus(); elements.searchInput.select(); }
+      else if (e.key === 'Escape') {
+        if (document.activeElement === elements.searchInput && elements.searchInput.value) { elements.searchInput.value = ''; renderUsers(); return; }
+        if (state.profilePanelMode === 'create' || state.selectedUserId) {
+          state.profilePanelMode = 'view';
+          state.selectedUserId = null;
+          renderUsers();
+          renderProfilePanel();
+        }
+      }
     });
 
+    renderStats();
+    renderProfilePanel();
     loadUsers();
 
     // Restore wrongly re-opened tickets (POST /api/admin/repair/resolved-flips).
@@ -684,28 +1134,32 @@
       untilEl.value = toLocalInput(new Date());
       const windowBody = () => ({ since: new Date(sinceEl.value).toISOString(), until: new Date(untilEl.value).toISOString() });
       const show = (out) => {
-        const rows = (out.candidates || []).map(c => `<li><strong>${escapeHtml(c.ticketNumber || '')}</strong> ${escapeHtml(c.subject || '')} - now ${escapeHtml(c.status || '')}, moved ${escapeHtml(new Date(c.flippedAt).toLocaleString())}${c.flippedBy ? ' by ' + escapeHtml(c.flippedBy) : ''}</li>`).join('');
-        const skipped = (out.skipped || []).length ? `<p>${out.skipped.length} left alone (the client wrote back, or the ticket moved again since).</p>` : '';
-        list.innerHTML = (rows ? `<ul>${rows}</ul>` : '<p>Nothing to restore in this window.</p>') + skipped;
+        const rows = (out.candidates || []).map(c => `
+          <div class="repair-row">
+            <b>${escapeHtml(c.ticketNumber || '')}</b><span>${escapeHtml(c.subject || '')}</span>
+            <small>Now ${escapeHtml(c.status || '')} · moved ${escapeHtml(new Date(c.flippedAt).toLocaleString())}${c.flippedBy ? ' by ' + escapeHtml(c.flippedBy) : ''}</small>
+          </div>`).join('');
+        const skipped = (out.skipped || []).length ? `<div class="repair-note">${out.skipped.length} left alone (the client wrote back, or the ticket moved again since).</div>` : '';
+        list.innerHTML = (rows || '<div class="repair-note">Nothing to restore in this window.</div>') + skipped;
       };
       previewBtn.addEventListener('click', async () => {
-        msg.textContent = 'Looking...'; msg.style.color = '#475569'; list.innerHTML = ''; applyBtn.disabled = true;
+        setMessage(msg, 'Looking...', 'info'); list.innerHTML = ''; applyBtn.disabled = true;
         try {
           const out = await api('/api/admin/repair/resolved-flips', { method: 'POST', body: windowBody() });
-          msg.textContent = `${out.count} ticket(s) would be put back to Resolved.`;
+          setMessage(msg, `${out.count} ticket(s) would be put back to Resolved.`, out.count ? 'info' : '');
           show(out);
           applyBtn.disabled = !out.count;
-        } catch (error) { msg.textContent = error.message; msg.style.color = '#b91c1c'; }
+        } catch (error) { setMessage(msg, error.message, 'err'); }
       });
       applyBtn.addEventListener('click', async () => {
         if (!confirm('Put these tickets back to Resolved?')) return;
-        applyBtn.disabled = true; msg.textContent = 'Restoring...'; msg.style.color = '#475569';
+        applyBtn.disabled = true; setMessage(msg, 'Restoring...', 'info');
         try {
           const out = await api('/api/admin/repair/resolved-flips', { method: 'POST', body: { ...windowBody(), apply: true } });
-          msg.textContent = `${out.restored} ticket(s) restored to Resolved. Open boards reload automatically.`;
-          msg.style.color = '#16a34a';
+          setMessage(msg, `${out.restored} ticket(s) restored to Resolved. Open boards reload automatically.`, 'ok');
+          toast(`${out.restored} ticket(s) restored to Resolved.`);
           show(out);
-        } catch (error) { msg.textContent = error.message; msg.style.color = '#b91c1c'; applyBtn.disabled = false; }
+        } catch (error) { setMessage(msg, error.message, 'err'); applyBtn.disabled = false; }
       });
     })();
 
@@ -713,14 +1167,14 @@
     document.getElementById('slaBaselineRun').addEventListener('click', async (ev) => {
       const msg = document.getElementById('slaBaselineMessage');
       if (!confirm('Restart the SLA clock of every open ticket from the baseline? This runs once.')) return;
-      ev.target.disabled = true; msg.textContent = 'Restarting...'; msg.style.color = '#475569';
+      const btn = ev.currentTarget;
+      btn.disabled = true; setMessage(msg, 'Restarting...', 'info');
       try {
         const out = await api('/api/admin/sla/restart-at-baseline', { method: 'POST', body: {} });
-        msg.textContent = out.alreadyDone
+        setMessage(msg, out.alreadyDone
           ? `Already done on ${new Date(out.at).toLocaleString()}: ${out.message || ''}`
-          : `SLA clock restarted from ${new Date(out.baselineAt).toLocaleString()} for ${out.board} open ticket(s) on the board (${out.database} in the database).`;
-        msg.style.color = '#16a34a';
-      } catch (error) { msg.textContent = error.message; msg.style.color = '#b91c1c'; ev.target.disabled = false; }
+          : `SLA clock restarted from ${new Date(out.baselineAt).toLocaleString()} for ${out.board} open ticket(s) on the board (${out.database} in the database).`, 'ok');
+      } catch (error) { setMessage(msg, error.message, 'err'); btn.disabled = false; }
     });
   </script>
 </body>
