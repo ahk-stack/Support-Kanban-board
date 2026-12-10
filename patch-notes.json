@@ -6,7 +6,8 @@
       "notes": [
         { "type": "new", "text": "Click a ticket number to copy it, on the card or at the top of an open ticket." },
         { "type": "improved", "text": "Integration tickets are now sorted by product: WhatsApp, Instagram, Messenger, the website widget, Q-Mail, Q-SEO, PMS, booking engine and more. New tickets that name a product are filed under it automatically." },
-        { "type": "improved", "text": "Manage Users has a fresh look to match the rest of the board: team counts at the top, quick filters, a dark mode, and a cleaner edit panel with a password strength bar." }
+        { "type": "improved", "text": "Manage Users has a fresh look to match the rest of the board: team counts at the top, quick filters, a dark mode, and a cleaner edit panel with a password strength bar." },
+        { "type": "new", "text": "Admins can now edit a ticket straight from its audit history: change its status, people, priority or category, return a resolved ticket to the board with a fresh SLA, or count its SLA as met. Every change is recorded in the history." }
       ]
     },
     {

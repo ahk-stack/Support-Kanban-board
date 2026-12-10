@@ -298,6 +298,41 @@
     .kpi b { display: block; font-size: 16px; font-weight: 800; margin-top: 3px; font-variant-numeric: tabular-nums; }
     .kpi.good b { color: var(--success); } .kpi.warn b { color: var(--warning); }
     .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    /* SLA verdict and the admin's tools for it */
+    .sla-card { --tone: var(--muted-light); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 12%, var(--surface)), var(--surface) 70%); border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border)); box-shadow: var(--shadow-xs); }
+    .sla-card.good { --tone: var(--success); } .sla-card.bad { --tone: var(--danger); } .sla-card.hold { --tone: var(--warning); } .sla-card.live { --tone: var(--info); }
+    .sla-ring { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: 0 0 auto; color: #fff; background: var(--tone); box-shadow: 0 6px 16px color-mix(in srgb, var(--tone) 35%, transparent); }
+    .sla-ring svg { width: 21px; height: 21px; }
+    .sla-main { flex: 1; min-width: 180px; }
+    .sla-main small { display: block; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-light); }
+    .sla-main b { display: block; font-size: 16px; font-weight: 800; color: color-mix(in srgb, var(--tone) 70%, var(--text)); margin-top: 1px; }
+    .sla-main span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .sla-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn.sm { height: 30px; padding: 0 10px; font-size: 12.5px; border-radius: 9px; }
+    .btn.good { color: var(--success); border-color: color-mix(in srgb, var(--success) 35%, var(--border)); }
+    .btn.good:hover { background: var(--success-soft); color: var(--success); }
+    .btn.warn { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 35%, var(--border)); }
+    .btn.warn:hover { background: var(--warning-soft); color: var(--warning); }
+    .btn[disabled] { opacity: .55; cursor: progress; }
+    .edit-panel { margin: 0 0 14px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--accent-a) 30%, var(--border)); background: var(--surface); box-shadow: var(--shadow-md, var(--shadow-xs)); overflow: hidden; animation: editIn .18s ease-out; }
+    @keyframes editIn { from { opacity: 0; transform: translateY(-6px); } }
+    .edit-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent-a) 12%, var(--surface)), color-mix(in srgb, var(--accent-c) 6%, var(--surface))); border-bottom: 1px solid var(--border); }
+    .edit-head .em { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: #fff; background: var(--accent-grad); box-shadow: var(--accent-glow); }
+    .edit-head .em svg { width: 16px; height: 16px; }
+    .edit-head b { font-size: 14.5px; } .edit-head small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+    .edit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; padding: 14px 16px 4px; }
+    .edit-grid .field.changed > span { color: var(--accent-a); }
+    .edit-grid .field.changed .select, .edit-grid .field.changed .input { border-color: color-mix(in srgb, var(--accent-a) 55%, var(--border)); }
+    .edit-seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 11px; background: var(--surface-muted); border: 1px solid var(--border); }
+    .edit-seg button { white-space: nowrap; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 700; padding: 6px 11px; border-radius: 8px; cursor: pointer; }
+    .edit-seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-xs); }
+    .edit-seg button[aria-pressed="true"][data-sla="met"] { color: var(--success); }
+    .edit-seg button:disabled { opacity: .45; cursor: not-allowed; }
+    .edit-hint { margin: 8px 16px 0; padding: 9px 12px; border-radius: 12px; font-size: 12.5px; line-height: 1.45; background: var(--info-soft); color: var(--info); }
+    .edit-hint.warn { background: var(--warning-soft); color: var(--warning); }
+    .edit-foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px 14px; flex-wrap: wrap; }
+    .edit-foot .edit-sum { flex: 1; font-size: 12px; color: var(--muted); min-width: 160px; }
+    .edit-err { margin: 8px 16px 0; padding: 9px 12px; border-radius: 12px; font-size: 12.5px; background: var(--danger-soft); color: var(--danger); font-weight: 600; }
     .tl-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 14px 0 6px; }
     .tl-tools .input { height: 28px; font-size: 12px; flex: 1 1 160px; }
 
@@ -432,7 +467,10 @@
       reopen: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/>',
       duplicate: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
       sync: '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>',
-      other: '<circle cx="12" cy="12" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>'
+      other: '<circle cx="12" cy="12" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>',
+      edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+      check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+      cross: '<path d="M6 6l12 12M18 6 6 18"/>'
     };
     const RECON_TIP = 'Reconstructed: nobody logged this when it happened. It is worked out from the ticket and the board (dates on the card, the resolution record, the assignment stamp), so the time is the best one the data gives.';
 
@@ -491,6 +529,23 @@
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error === 'support_or_admin_required' ? 'The audit is for Support and admin.' : (body.error || `HTTP ${res.status}`));
       return body;
+    }
+
+    async function apiPost(path, body) {
+      const res = await fetch(path, { method: 'POST', credentials: 'include', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+      if (res.status === 401) { location.href = '/login'; throw new Error('Signed out'); }
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(editErrorText(out.error || `HTTP ${res.status}`));
+      return out;
+    }
+    function editErrorText(code) {
+      const c = String(code || '');
+      if (c === 'admin_required') return 'Only admins can edit tickets here.';
+      if (c === 'sla_met_needs_resolved') return 'Only a resolved ticket can have its SLA counted as met.';
+      if (c === 'ticket_not_on_board') return 'This ticket has no board id, so its SLA cannot be marked.';
+      if (c.startsWith('agent_on_leave')) return c.replace(/^agent_on_leave:\s*/, '') + ' - pick someone who is in.';
+      if (c === 'invalid_status') return 'That status is not one the board knows.';
+      return c.replace(/_/g, ' ');
     }
 
     // ---- Filters, kept in the URL so any view can be shared as a link ----------
@@ -890,6 +945,7 @@
           ${t.priority ? `<span class="tag gray pb-${esc(t.priority)}">${esc(t.priority)}</span>` : ''}
           <span style="flex:1"></span>
           ${t.externalId && t.onBoard !== false ? `<a class="btn" href="/?ticket=${encodeURIComponent(t.externalId)}" title="Open the card on the board">Open on board</a>` : ''}
+          ${TL.canEdit ? `<button class="btn primary" type="button" id="dEdit" title="Change status, people, priority, category or SLA">${svg('edit')}Edit ticket</button>` : ''}
           <button class="btn" type="button" id="dCopy" title="Copy a link to this history">Copy link</button>
           <button class="btn" type="button" id="dCsv" title="This ticket's timeline as CSV">CSV</button>
           <button class="btn icon" type="button" id="dClose" aria-label="Close">✕</button>
@@ -907,6 +963,7 @@
         (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject(new Error('no clipboard'))).then(() => toast('Link copied'), () => window.prompt('Link to this history', url));
       });
       $('dCsv').addEventListener('click', exportTimelineCsv);
+      if ($('dEdit')) $('dEdit').addEventListener('click', () => toggleEditPanel());
 
       // Journey bar: every stage the ticket sat in, as wide as the time it sat there.
       const segs = TL.segments;
@@ -917,7 +974,9 @@
       const kindCounts = {};
       TL.items.forEach((i) => { kindCounts[i.kind] = (kindCounts[i.kind] || 0) + 1; });
       $('dBody').innerHTML = `
+        <div id="editSlot"></div>
         ${badges.length ? `<div class="badges">${badges.join('')}</div>` : ''}
+        ${slaCardHtml()}
         <div class="journey">
           <div class="stat-label">Journey · ${segs.length} stage${segs.length === 1 ? '' : 's'} · ${s.moves} move${s.moves === 1 ? '' : 's'}</div>
           <div class="journey-bar">${bar}</div>
@@ -940,6 +999,7 @@
         </div>
         <div class="timeline" id="timeline"></div>`;
       $('dBody').querySelectorAll('[data-open-ticket]').forEach((el) => el.addEventListener('click', () => openTicket(el.dataset.openTicket)));
+      $('dBody').querySelectorAll('[data-quick]').forEach((el) => el.addEventListener('click', () => quickEdit(el.dataset.quick, el)));
       $('tlTools').addEventListener('click', (e) => {
         const c = e.target.closest('[data-tlkind]'); if (!c) return;
         const k = c.dataset.tlkind;
@@ -951,6 +1011,138 @@
       $('tlQ').addEventListener('input', (e) => { tlFilter.q = e.target.value.trim().toLowerCase(); renderTimeline(); });
       renderTimeline();
     }
+    // ---- SLA card and the admin edit panel ----------------------------------------
+    const EDIT_CATEGORIES = ['Integration', 'Config Request', 'Content / RYA', 'Platform / Access', 'IT Escalation', 'Onboarding', 'Training & How-to', 'Feature Request', 'Billing & Contract', 'Other', 'Spam'];
+    const EDIT_PRIORITIES = ['High', 'Medium', 'Low', 'Normal'];
+    function slaCardHtml() {
+      const sla = TL.sla; const t = TL.ticket;
+      if (!sla) return '';
+      const resolved = t.stage === 'res';
+      const tone = sla.state === 'met' ? 'good' : (sla.state === 'breached' || sla.state === 'overdue') ? 'bad'
+        : /hold|no_clock/.test(sla.state) ? 'hold' : 'live';
+      const icon = tone === 'good' ? 'check' : tone === 'bad' ? 'cross' : 'sla';
+      let detail = `${sla.workedHours}h worked of a ${sla.targetHours}h target`;
+      if (sla.state === 'breached') detail = `Missed by ${sla.overdueHours}h · ${sla.workedHours}h worked of a ${sla.targetHours}h target`;
+      if (sla.override) detail = `Counted as met by ${sla.override.by || 'an admin'}${sla.override.at ? ` on ${fmtAbs(new Date(sla.override.at).toISOString())}` : ''}${sla.override.note ? ` · "${sla.override.note}"` : ''}`;
+      else if (sla.baseline) detail = 'Resolved before the SLA baseline, so it counts as met';
+      if (sla.estimated && !sla.override) detail += ' · estimated on office hours';
+      const tools = [];
+      if (TL.canEdit) {
+        if (resolved && !sla.override && sla.state !== 'met') tools.push(`<button type="button" class="btn sm good" data-quick="met">${svg('check')}Count SLA as met</button>`);
+        if (sla.override) tools.push('<button type="button" class="btn sm" data-quick="auto">Use the measured SLA</button>');
+        if (resolved) tools.push(`<button type="button" class="btn sm warn" data-quick="reopen" title="Back to In Progress, out of the archive, with a fresh SLA">${svg('reopen')}Return to board</button>`);
+      }
+      return `<div class="sla-card ${tone}"><div class="sla-ring">${svg(icon)}</div>
+        <div class="sla-main"><small>SLA${resolved ? '' : ' · live'}</small><b>${esc(sla.override ? 'Met (set by an admin)' : sla.label)}</b><span>${esc(detail)}</span></div>
+        ${tools.length ? `<div class="sla-tools">${tools.join('')}</div>` : ''}</div>`;
+    }
+    async function quickEdit(kind, btn) {
+      const t = TL.ticket;
+      let body; let done;
+      if (kind === 'met') {
+        const note = window.prompt(`Count the SLA of ${num(t.number)} as met.\nWhy? (saved in the audit, optional)`, '');
+        if (note === null) return;
+        body = { slaOverride: 'met', note }; done = 'SLA counted as met';
+      } else if (kind === 'auto') {
+        body = { slaOverride: 'auto' }; done = 'SLA back to its measured result';
+      } else if (kind === 'reopen') {
+        const note = window.prompt(`Return ${num(t.number)} to the board?\nIt goes back to In Progress with ${t.assignedAgent || 'nobody'}, leaves the archive and gets a fresh SLA.\n\nWhy? (saved in the audit, optional)`, '');
+        if (note === null) return;
+        body = { status: 'In Progress', note }; done = 'Ticket returned to the board';
+      } else return;
+      btn.disabled = true;
+      try {
+        await apiPost(`/api/admin/tickets/${encodeURIComponent(t.id)}/edit`, body);
+        toast(done);
+        afterEdit();
+      } catch (err) {
+        btn.disabled = false;
+        toast(err.message);
+      }
+    }
+    function afterEdit() {
+      const ref = TL && TL.ticket.id;
+      if (ref) openTicket(ref);
+      refresh();
+    }
+    function toggleEditPanel(force) {
+      const slot = $('editSlot'); if (!slot) return;
+      const open = force !== undefined ? force : !slot.innerHTML;
+      if (!open) { slot.innerHTML = ''; return; }
+      const t = TL.ticket; const sla = TL.sla || {};
+      const a = META.agents;
+      const agentOpts = (list, current) => {
+        const all = [...new Set([...(list || []), ...(current ? [current] : [])])];
+        return `<option value="">Nobody</option>${all.map((c) => `<option value="${esc(c)}"${c === current ? ' selected' : ''}>${esc(c)}</option>`).join('')}`;
+      };
+      const cats = [...new Set([...EDIT_CATEGORIES, ...(t.category ? [t.category] : [])])];
+      const statuses = STAGES.map((st) => STAGE_LABEL[st]);
+      const curStatus = statuses.includes(t.status) ? t.status : STAGE_LABEL[t.stage];
+      const initial = {
+        status: curStatus, assignedAgent: t.assignedAgent || '', csAgent: t.csAgent || '',
+        priority: t.priority || 'Normal', category: t.category || '', sla: sla.override ? 'met' : 'auto'
+      };
+      slot.innerHTML = `<section class="edit-panel" aria-label="Edit ticket">
+        <div class="edit-head"><span class="em">${svg('edit')}</span><span style="flex:1"><b>Edit ${esc(num(t.number))}</b><small>Every change is saved in this history under your name.</small></span><button class="btn icon sm" type="button" id="eClose" aria-label="Close the editor">✕</button></div>
+        <div class="edit-grid">
+          <label class="field" data-f="status"><span>Status</span><select class="select" id="eStatus">${statuses.map((x) => `<option${x === curStatus ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+          <label class="field" data-f="assignedAgent"><span>Support agent</span><select class="select" id="eAgent">${agentOpts(a.support, t.assignedAgent)}</select></label>
+          <label class="field" data-f="csAgent"><span>CS owner</span><select class="select" id="eCs">${agentOpts(a.cs, t.csAgent)}</select></label>
+          <label class="field" data-f="priority"><span>Priority</span><select class="select" id="ePriority">${EDIT_PRIORITIES.map((x) => `<option${x === initial.priority ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+          <label class="field" data-f="category"><span>Category</span><select class="select" id="eCategory"><option value="">None</option>${cats.map((x) => `<option${x === t.category ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+          <div class="field" data-f="sla"><span>SLA result</span><div class="edit-seg" id="eSla" role="group" aria-label="SLA result">
+            <button type="button" data-sla="auto" aria-pressed="${initial.sla === 'auto'}">Measured</button>
+            <button type="button" data-sla="met" aria-pressed="${initial.sla === 'met'}">Count as met</button></div></div>
+          <label class="field" style="grid-column:1/-1"><span>Reason (optional, kept in the audit)</span><input class="input" id="eNote" maxlength="300" placeholder="e.g. Not MEZ's ticket, handled by SFA within the SLA"></label>
+        </div>
+        <div id="eHint"></div><div id="eErr"></div>
+        <div class="edit-foot"><span class="edit-sum" id="eSum">No changes yet.</span><button class="btn" type="button" id="eCancel">Cancel</button><button class="btn primary" type="button" id="eSave" disabled>Save changes</button></div>
+      </section>`;
+      let slaChoice = initial.sla;
+      const read = () => ({ status: $('eStatus').value, assignedAgent: $('eAgent').value, csAgent: $('eCs').value, priority: $('ePriority').value, category: $('eCategory').value, sla: slaChoice });
+      const LABEL = { status: 'status', assignedAgent: 'support agent', csAgent: 'CS owner', priority: 'priority', category: 'category', sla: 'SLA' };
+      const update = () => {
+        const v = read();
+        const resolvedAfter = v.status === 'Resolved';
+        const metBtn = $('eSla').querySelector('[data-sla="met"]');
+        metBtn.disabled = !resolvedAfter;
+        if (!resolvedAfter && slaChoice === 'met') { slaChoice = 'auto'; v.sla = 'auto'; }
+        $('eSla').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sla === slaChoice)));
+        const changed = Object.keys(initial).filter((k) => String(v[k] || '') !== String(initial[k] || ''));
+        slot.querySelectorAll('[data-f]').forEach((el) => el.classList.toggle('changed', changed.includes(el.dataset.f)));
+        $('eSum').textContent = changed.length ? `Changing ${changed.map((k) => LABEL[k]).join(', ')}.` : 'No changes yet.';
+        $('eSave').disabled = !changed.length;
+        const hints = [];
+        if (t.stage === 'res' && !resolvedAfter) hints.push(['', 'Leaving Resolved returns the ticket to the board: it comes out of the archive, its CS review is dropped and it gets a fresh SLA from now.']);
+        if (!resolvedAfter && t.stage !== 'res') hints.push(['', 'Only a resolved ticket can have its SLA counted as met.']);
+        if (v.sla === 'met' && initial.sla !== 'met') hints.push(['', `The KPI dashboard will count this ticket as met${sla.state === 'breached' ? ` instead of missed by ${sla.overdueHours}h` : ''}.`]);
+        if (v.assignedAgent !== initial.assignedAgent && resolvedAfter) hints.push(['', 'The resolved ticket, its SLA and its KPI credit move to the new support agent.']);
+        if (v.category !== initial.category) hints.push(['warn', 'A new category clears the subcategory; pick it on the card.']);
+        $('eHint').innerHTML = hints.map(([cls, txt]) => `<div class="edit-hint ${cls}">${esc(txt)}</div>`).join('');
+        return changed;
+      };
+      ['eStatus', 'eAgent', 'eCs', 'ePriority', 'eCategory'].forEach((id) => $(id).addEventListener('change', update));
+      $('eSla').addEventListener('click', (e) => { const b = e.target.closest('[data-sla]'); if (!b || b.disabled) return; slaChoice = b.dataset.sla; update(); });
+      $('eClose').addEventListener('click', () => toggleEditPanel(false));
+      $('eCancel').addEventListener('click', () => toggleEditPanel(false));
+      $('eSave').addEventListener('click', async () => {
+        const changed = update(); if (!changed.length) return;
+        const v = read(); const body = { note: $('eNote').value.trim() };
+        changed.forEach((k) => { if (k === 'sla') body.slaOverride = v.sla; else body[k] = v[k]; });
+        $('eSave').disabled = true; $('eSave').textContent = 'Saving…'; $('eErr').innerHTML = '';
+        try {
+          const out = await apiPost(`/api/admin/tickets/${encodeURIComponent(t.id)}/edit`, body);
+          toast(out.changed && out.changed.length ? 'Ticket updated' : 'Nothing to change');
+          afterEdit();
+        } catch (err) {
+          $('eErr').innerHTML = `<div class="edit-err">${esc(err.message)}</div>`;
+          $('eSave').textContent = 'Save changes'; $('eSave').disabled = false;
+        }
+      });
+      update();
+      slot.scrollIntoView({ block: 'nearest' });
+    }
+
     function renderTimeline() {
       const items = TL.items.filter((i) => (!tlFilter.kinds.size || tlFilter.kinds.has(i.kind)) && (tlFilter.recon || !i.reconstructed)
         && (!tlFilter.q || [i.label, i.text, i.from, i.to, i.actor, i.account, STAGE_LABEL[i.fromStage], STAGE_LABEL[i.toStage]].some((v) => v && String(v).toLowerCase().includes(tlFilter.q))));

@@ -2297,8 +2297,25 @@ const SLA_BASELINE_AT = (() => {
   const ms = raw ? new Date(raw).getTime() : NaN;
   return Number.isFinite(ms) ? ms : 0;
 })();
+/* An admin counted this ticket's SLA as met (the audit page's Edit ticket).
+   Kept in the board state as ticketSlaOverride, server-owned like the admin
+   hold, and only honoured once the ticket is resolved: re-opening clears it.
+   The KPI snapshot lays it on each row; any other caller reads the state. */
+function slaOverrideFor(ticket) {
+  if (ticket && ticket.slaOverride !== undefined) return ticket.slaOverride || null;
+  const ext = String(ticket?.externalId || '');
+  if (!ext) return null;
+  const map = readStateForAudit().ticketSlaOverride;
+  return (map && typeof map === 'object' && map[ext]) || null;
+}
 function ticketSlaSnapshot(ticket, now = Date.now()) {
   const snapshot = liveTicketSlaSnapshot(ticket, now);
+  if (snapshot.resolved) {
+    const override = slaOverrideFor(ticket);
+    if (override && override.state === 'met') {
+      return { ...snapshot, state: 'met', overdueMs: 0, override: { by: override.by || null, at: override.at || null, note: override.note || null } };
+    }
+  }
   if (snapshot.state === 'breached' && SLA_BASELINE_AT && (kpiResolvedDate(ticket)?.getTime() ?? Infinity) < SLA_BASELINE_AT) {
     return { ...snapshot, state: 'met', overdueMs: 0, baseline: true };
   }
@@ -3106,6 +3123,8 @@ async function safeWriteState(state, actor = null) {
   keepServerOwned('ticketVelmaBug');
   // Only the admin hold endpoint sets or clears a freeze.
   keepServerOwned('ticketSlaHold');
+  // Only the admin edit endpoint counts an SLA as met, or takes that back.
+  keepServerOwned('ticketSlaOverride');
 
   // The point each ticket's SLA clock counts from only ever moves forward: a
   // client reply, the end of a hold, or a reset all push it later, and nothing
@@ -6297,6 +6316,159 @@ app.post('/api/tickets/:externalId/sla-hold', requireAdmin, async (req, res) => 
   }
 });
 
+/* What the audit drawer says about a ticket's SLA: the same answer the KPI
+   dashboard gives (ticketSlaSnapshot), in words. */
+function auditSlaSummary(ticket) {
+  try {
+    const snap = ticketSlaSnapshot(ticket);
+    const labels = {
+      met: 'Met', breached: 'Missed', overdue: 'Overdue', at_risk: 'At risk', on_track: 'On track',
+      no_clock: 'No clock', admin_hold: 'Frozen by an admin', snooze_hold: 'On hold (snoozed)',
+      jira_hold: 'On hold (Jira)', velma_hold: 'On hold (Velma bug)', contact_hold: 'On hold (waiting on contact)',
+      leave_hold: 'On hold (agent off)'
+    };
+    return {
+      state: snap.state,
+      label: labels[snap.state] || snap.state,
+      resolved: !!snap.resolved,
+      targetHours: snap.targetHours,
+      workedHours: hoursFromMs(snap.shiftMs),
+      overdueHours: hoursFromMs(snap.overdueMs),
+      estimated: !!snap.estimated,
+      baseline: !!snap.baseline,
+      override: snap.override || null
+    };
+  } catch (error) {
+    return null;
+  }
+}
+
+/* Admin edit of a ticket, from the audit page's drawer. Body, every field
+   optional: { status, assignedAgent, csAgent, priority, category,
+   slaOverride: 'met' | 'auto', note }.
+
+   Status, agents and priority go through the same path as the connector's
+   update_ticket (mcpUpdateTicket), so the database, the board state and every
+   open board agree, and each change is audited under the admin's name.
+
+   Taking a resolved ticket back out of Resolved returns it to the board: it
+   leaves the archive, its CS review is dropped, and it gets a fresh SLA from
+   now - otherwise a ticket resolved weeks ago would come back weeks overdue.
+   Any "counted as met" mark is cleared with it, as the ticket is no longer
+   resolved.
+
+   slaOverride 'met' counts a resolved ticket's SLA as met on the KPI
+   dashboard whatever its clock says; 'auto' puts the measured result back. */
+const ADMIN_EDIT_PRIORITIES = new Set(['High', 'Medium', 'Low', 'Normal']);
+app.post('/api/admin/tickets/:id/edit', requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'invalid_ticket_id' });
+    const before = await prisma.ticket.findUnique({ where: { id } });
+    if (!before) return res.status(404).json({ error: 'ticket_not_found' });
+    const body = req.body || {};
+    const actor = String(req.session.username || '').trim().toUpperCase() || null;
+    const userId = req.session.userId || null;
+    const note = String(body.note || '').trim().slice(0, 300) || null;
+    const code = v => (v ? String(v).trim().toUpperCase() : null) || null;
+
+    const core = {};
+    if (body.status !== undefined && String(body.status || '') !== String(before.status || '')) {
+      const status = String(body.status || '').trim();
+      if (!MCP_WRITABLE_STATUSES.has(status)) return res.status(400).json({ error: 'invalid_status' });
+      core.status = status;
+    }
+    if (body.assignedAgent !== undefined && code(body.assignedAgent) !== (before.assignedAgent || null)) core.assignedAgent = code(body.assignedAgent);
+    if (body.csAgent !== undefined && code(body.csAgent) !== (before.csAgent || null)) core.csAgent = code(body.csAgent);
+    if (body.priority !== undefined && String(body.priority || '') !== String(before.priority || '')) {
+      const priority = String(body.priority || '').trim();
+      if (!ADMIN_EDIT_PRIORITIES.has(priority)) return res.status(400).json({ error: 'invalid_priority' });
+      core.priority = priority;
+    }
+    let category;
+    if (body.category !== undefined) {
+      const value = String(body.category || '').trim().slice(0, 60) || null;
+      if (value !== (before.category || null)) category = value;
+    }
+    const finalStatus = core.status || before.status;
+    const finalResolved = normalizeDbStatusForBoard(finalStatus) === 'res';
+    const reopened = normalizeDbStatusForBoard(before.status) === 'res' && !finalResolved;
+    const key = before.externalId ? String(before.externalId) : null;
+    const currentOverride = key ? (readStateForAudit().ticketSlaOverride || {})[key] || null : null;
+    let override;
+    if (body.slaOverride === 'met' && !(currentOverride && currentOverride.state === 'met')) override = 'met';
+    if ((body.slaOverride === 'auto' || reopened) && currentOverride) override = 'auto';
+    if (override === 'met' && !finalResolved) return res.status(400).json({ error: 'sla_met_needs_resolved' });
+    if (override === 'met' && !key) return res.status(400).json({ error: 'ticket_not_on_board' });
+
+    if (!Object.keys(core).length && category === undefined && override === undefined) {
+      return res.json({ ok: true, changed: [] });
+    }
+    const changed = [];
+    if (Object.keys(core).length) {
+      await mcpUpdateTicket({ id: userId }, id, core);
+      changed.push(...Object.keys(core));
+    }
+
+    const now = Date.now();
+    const entries = [];
+    if (category !== undefined) {
+      const after = await prisma.ticket.update({ where: { id }, data: { category } });
+      await auditTicketChanges({ ticketId: id, userId, before, after, fields: ['category'] });
+      if (key) {
+        // A new category makes the old subcategory meaningless, so it is
+        // cleared and the agent picks one on the card. Stamped on the meta
+        // clock so a tab holding the old values cannot put them back.
+        entries.push({ field: 'ticketCategory', id: key, value: category });
+        entries.push({ field: 'ticketSubtype', id: key, value: null });
+        entries.push({ field: 'ticketMetaTouchedAt', id: key, value: now });
+      }
+      changed.push('category');
+    }
+    if (reopened) {
+      await prisma.ticket.update({ where: { id }, data: { slaResetAt: new Date(now) } });
+      if (key) {
+        // false rather than removed, the way the board's own Restore does it.
+        entries.push({ field: 'ticketArchived', id: key, value: false });
+        entries.push({ field: 'ticketResolutionMeta', id: key, value: null });
+        entries.push({ field: 'ticketSlaResetAt', id: key, value: now });
+      }
+      await createTicketAuditEvent({
+        ticketId: id, userId, eventType: 'ticket_reopened_by_admin',
+        oldValue: before.status, newValue: finalStatus,
+        metadata: { actor, note, slaResetAt: new Date(now).toISOString() }
+      }).catch(() => null);
+      changed.push('reopened');
+    }
+    if (override !== undefined && key) {
+      const value = override === 'met' ? { state: 'met', by: actor, at: now, note } : null;
+      entries.push({ field: 'ticketSlaOverride', id: key, value });
+      await createTicketAuditEvent({
+        ticketId: id, userId,
+        eventType: override === 'met' ? 'ticket_sla_override_met' : 'ticket_sla_override_cleared',
+        oldValue: currentOverride ? 'met' : null,
+        newValue: override === 'met' ? 'met' : null,
+        metadata: { actor, note }
+      }).catch(() => null);
+      // The KPI dashboard reads a snapshot taken at its last checkpoint; the
+      // mark is laid on it now so the dashboard does not wait for the next one.
+      if (kpiSnapshot && Array.isArray(kpiSnapshot.tickets)) {
+        const row = kpiSnapshot.tickets.find(t => String(t.externalId || '') === key);
+        if (row) row.slaOverride = value;
+      }
+      changed.push('slaOverride');
+    }
+    if (entries.length) writeServerFieldsIntoState(entries);
+
+    const ticket = await findAuditTicket(String(id));
+    return res.json({ ok: true, changed, sla: ticket ? auditSlaSummary(ticket) : null });
+  } catch (error) {
+    if (Number.isInteger(error?.status)) return res.status(error.status).json({ error: String(error.message || error) });
+    console.error('Admin ticket edit failed:', error);
+    return res.status(500).json({ error: 'admin_ticket_edit_failed' });
+  }
+});
+
 /* One-off at the SLA baseline: every ticket still open restarts its clock
    from SLA_BASELINE_AT, so the backlog is measured live from there instead
    of carrying time from before it. The restart point only ever moves
@@ -7963,6 +8135,7 @@ async function takeKpiSnapshot(checkpoint) {
   const state = safeReadState();
   const snoozes = state.ticketSnooze || {};
   const archives = state.ticketArchived || {};
+  const slaOverrides = state.ticketSlaOverride || {};
   // A ticket archived without being resolved was put away, not worked: it is
   // left out of every figure, like spam. Archived after resolving still counts.
   const archivedOpen = allTickets.filter(t => archives[t.externalId] && normalizeDbStatusForBoard(t.status) !== 'res');
@@ -7971,6 +8144,7 @@ async function takeKpiSnapshot(checkpoint) {
   for (const t of tickets) {
     const entry = snoozes[t.externalId];
     if (entry && Number(entry.at) > 0) t.snooze = { at: Number(entry.at), until: Number(entry.until) || 0 };
+    t.slaOverride = slaOverrides[t.externalId] || null;
   }
   const taken = { checkpoint, takenAt: Date.now(), tickets, spam, archivedOpen };
   // A slow read for an earlier checkpoint must not replace a later one.
@@ -11063,6 +11237,8 @@ const AUDIT_EVENT_INFO = {
   ticket_velma_bug_reopened: { kind: 'sla', label: 'Velma bug re-opened' },
   ticket_sla_hold: { kind: 'sla', label: 'SLA put on hold' },
   ticket_sla_released: { kind: 'sla', label: 'SLA hold released' },
+  ticket_sla_override_met: { kind: 'sla', label: 'SLA counted as met by an admin' },
+  ticket_sla_override_cleared: { kind: 'sla', label: 'SLA back to its measured result' },
   sla_reset: { kind: 'sla', label: 'SLA clock restarted' },
   ticket_snoozed: { kind: 'snooze', label: 'Snoozed' },
   ticket_unsnoozed: { kind: 'snooze', label: 'Woken up' },
@@ -11075,6 +11251,7 @@ const AUDIT_EVENT_INFO = {
   ticket_reopen_requested: { kind: 'reopen', label: 'Re-open requested' },
   ticket_reopen_decided: { kind: 'reopen', label: 'Re-open request decided' },
   ticket_reopened: { kind: 'reopen', label: 'Re-opened by a client reply' },
+  ticket_reopened_by_admin: { kind: 'reopen', label: 'Returned to the board by an admin' },
   ticket_marked_duplicate: { kind: 'duplicate', label: 'Marked as duplicate' },
   ticket_unmarked_duplicate: { kind: 'duplicate', label: 'Duplicate mark removed' },
   ticket_duplicateOfExternalId_changed: { kind: 'duplicate', label: 'Duplicate link changed' },
@@ -11118,7 +11295,7 @@ const AUDIT_USER_SELECT = { id: true, username: true, displayName: true, email: 
 const AUDIT_TICKET_SELECT = {
   id: true, externalId: true, displayNumber: true, subject: true, senderName: true, senderEmail: true, companyName: true,
   status: true, priority: true, category: true, assignedAgent: true, csAgent: true, source: true,
-  hubspotTicketId: true, jiraTicketKey: true, velmaBugId: true, slaHoldAt: true, slaHoldBy: true,
+  hubspotTicketId: true, jiraTicketKey: true, velmaBugId: true, velmaBugRow: true, slaHoldAt: true, slaHoldBy: true,
   createdAt: true, updatedAt: true, resolvedAt: true, slaResetAt: true,
   duplicateOfExternalId: true, duplicateMarkedAt: true, duplicateMarkedBy: true
 };
@@ -11782,6 +11959,8 @@ app.get('/api/audit/timeline/:ref', requireSupportOrAdmin, async (req, res) => {
         velmaBug: timeline.board.velmaBug,
         onBoard: timeline.board.onBoard
       },
+      sla: auditSlaSummary(ticket),
+      canEdit: isAdminRole(req.session.role),
       items: timeline.items,
       segments: timeline.segments,
       stats: timeline.stats
