@@ -1,6 +1,38 @@
 {
   "patches": [
     {
+      "date": "2026-12-14",
+      "title": "Team Talk",
+      "notes": [
+        { "type": "new", "text": "Team chat: open it from the bottom of the left menu to talk to the whole team or message one person. Tag someone with @ and, if they are offline, they get a Teams message telling them to open the board." },
+        { "type": "improved", "text": "The left menu is tidier, grouped into sections, and team load now lives at its bottom. Narrowing the menu keeps every icon visible." },
+        { "type": "improved", "text": "Ask Inky now opens as a side window to the right of the ticket, mirroring Notes on the left." },
+        { "type": "improved", "text": "The board is faster: it draws much quicker, and live updates no longer interrupt you while you type or pick an agent." },
+        { "type": "fixed", "text": "Tickets no longer jump back to a previous agent, for example when a teammate replies by email or a board was out of date." }
+      ]
+    },
+    {
+      "date": "2026-12-11",
+      "title": "Quiet Alerts",
+      "notes": [
+        { "type": "improved", "text": "Support agents are only asked about re-opening tickets assigned to them, not tickets a colleague resolved." },
+        { "type": "fixed", "text": "Tickets no longer bounce between two agents on their own. If one starts to, it stays put until someone picks an agent by hand." },
+        { "type": "fixed", "text": "A ticket moving back and forth between two agents no longer floods My Alerts with the same alert: you get one per ticket per day." },
+        { "type": "fixed", "text": "The assignment history and the \"ticket reassigned\" alert now name the person who actually made each change, even when it reached the server through a colleague's board. A change nobody made, such as an old value re-sent by an out-of-date board, shows as Unknown with the login it came from." },
+        { "type": "fixed", "text": "Inky's tabs are no longer cut off at the top." },
+        { "type": "fixed", "text": "Clicking someone in Manage users opens their profile for editing again, instead of just refreshing the list." }
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "title": "Ranks & Names",
+      "notes": [
+        { "type": "fixed", "text": "Agents with admin rights are now themselves on the board instead of \"ADMIN\": they get their own alerts, notes that tag them and their Alerts history, and their notes and actions carry their name. Their admin rights stay the same." },
+        { "type": "new", "text": "Admins have a Ranking button in the KPI dashboard: who resolved the most tickets, their SLA met and the SLA of the Jira tickets they opened, by four-month period or any months you pick. Click an agent to see every ticket they resolved." },
+        { "type": "fixed", "text": "The assignment history now names the person who actually made a change. Automatic assignments show as Automatic instead of borrowing the name of whoever had the board open." }
+      ]
+    },
+    {
       "date": "2026-12-09",
       "title": "Copy & Products",
       "notes": [

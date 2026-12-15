@@ -8592,7 +8592,7 @@ body > header :focus-visible,
 .inky-avatar-sm { background: var(--indigo-600) !important; font-size: 14px; }
 /* Hub. */
 .inky-modal { max-width: 720px; width: min(720px, calc(100vw - 24px)); }
-.inky-tabs { display: flex; gap: 4px; padding: 0 18px; border-bottom: 1px solid var(--slate-200); overflow-x: auto; }
+.inky-tabs { display: flex; flex-shrink: 0; gap: 4px; padding: 0 18px; border-bottom: 1px solid var(--slate-200); overflow-x: auto; overflow-y: hidden; }
 .inky-tabs button { border: 0; background: transparent; color: var(--slate-400); font: inherit; font-weight: 700; padding: 10px 12px; border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; }
 .inky-tabs button.active { color: var(--indigo-600); border-bottom-color: var(--indigo-600); }
 .inky-body { padding: 14px 18px; font-size: 14px; }
@@ -8911,6 +8911,521 @@ body > header :focus-visible,
 .comment-item.is-jira-note .comment-author { color: #0284c7; }
 .card-inline-comment.is-jira-note { border-left: 3px solid #0ea5e9; background: rgba(14,165,233,.07); }
 </style>
+<style id="ranking-style">
+/* Support ranking: who resolved the most, with their SLA and Jira SLA. */
+.rk-bg{position:fixed;inset:0;z-index:1200;background:rgba(10,12,30,.45);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:6vh 16px 16px}
+.rk-bg.open{display:flex}
+.rk{width:min(760px,100%);max-height:86vh;display:flex;flex-direction:column;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:20px;box-shadow:0 24px 60px rgba(15,18,45,.28);overflow:hidden;animation:rkIn .2s var(--ease-out,ease-out)}
+@keyframes rkIn{from{opacity:0;transform:translateY(-8px) scale(.985)}}
+.rk-head{display:flex;align-items:center;gap:12px;padding:16px 18px 12px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent-a) 14%,var(--surface)),color-mix(in srgb,var(--accent-c) 7%,var(--surface)));border-bottom:1px solid var(--border)}
+.rk-trophy{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-size:21px;background:var(--accent-grad);box-shadow:var(--accent-glow)}
+.rk-title{flex:1;min-width:0}
+.rk-title b{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em}
+.rk-title small{display:block;font-size:12px;color:var(--muted);margin-top:1px}
+.rk-x{width:32px;height:32px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;font-size:15px}
+.rk-x:hover{color:var(--text)}
+.rk-period{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--border);background:var(--surface-soft)}
+.rk-period .rk-range{font-weight:800;font-size:13.5px;padding:0 6px;min-width:150px;text-align:center}
+.rk-btn{height:30px;padding:0 11px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text-soft);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.rk-btn:hover{border-color:color-mix(in srgb,var(--primary) 45%,var(--border));color:var(--text)}
+.rk-btn.icon{width:30px;padding:0;justify-content:center}
+.rk-btn.primary{background:var(--accent-grad);color:#fff;border:0;box-shadow:var(--accent-glow)}
+.rk-btn[aria-pressed="true"]{background:var(--primary-soft);color:var(--primary);border-color:color-mix(in srgb,var(--primary) 40%,var(--border))}
+.rk-edit{display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--border)}
+.rk-edit.open{display:flex}
+.rk-edit label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
+.rk-edit input{height:30px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:0 8px;font:inherit;font-size:13px}
+.rk-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 18px 4px}
+.rk-sum div{border:1px solid var(--border);border-radius:13px;padding:8px 11px;background:var(--surface-soft)}
+.rk-sum small{display:block;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-light)}
+.rk-sum b{display:block;font-size:18px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+.rk-body{overflow-y:auto;padding:8px 18px 18px;scrollbar-width:thin}
+.rk-row{width:100%;display:grid;grid-template-columns:34px 1fr 190px 120px;gap:12px;align-items:center;padding:10px 12px;margin-top:6px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s}
+.rk-row:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--primary) 40%,var(--border));box-shadow:0 6px 18px rgba(30,30,80,.08)}
+.rk-row.top1{background:linear-gradient(90deg,color-mix(in srgb,#f5b301 13%,var(--surface)),var(--surface) 60%)}
+.rk-row.top2{background:linear-gradient(90deg,color-mix(in srgb,#9aa3b8 15%,var(--surface)),var(--surface) 60%)}
+.rk-row.top3{background:linear-gradient(90deg,color-mix(in srgb,#cd7f45 14%,var(--surface)),var(--surface) 60%)}
+.rk-rank{font-size:15px;font-weight:800;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.rk-rank.medal{font-size:21px}
+.rk-who{display:flex;align-items:center;gap:10px;min-width:0}
+.rk-av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800;flex:0 0 auto}
+.rk-name{min-width:0;flex:1}
+.rk-name b{display:block;font-size:14px}
+.rk-bar{height:6px;border-radius:999px;background:var(--surface-muted);overflow:hidden;margin-top:5px}
+.rk-bar i{display:block;height:100%;border-radius:999px;background:var(--accent-grad)}
+.rk-num{font-size:12px;color:var(--muted);margin-top:3px}
+.rk-num strong{color:var(--text);font-size:13px}
+.rk-metric small{display:block;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted-light)}
+.rk-metric b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.rk-metric span{display:block;font-size:11.5px;color:var(--muted)}
+.rk-good{color:var(--success)}.rk-mid{color:var(--warning)}.rk-bad{color:var(--danger)}
+.rk-empty{padding:28px 10px;text-align:center;color:var(--muted);font-size:13.5px}
+.rk-back{margin-right:4px}
+.rk-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
+.rk-t{display:grid;grid-template-columns:78px 1fr auto;gap:10px;align-items:center;padding:9px 11px;border:1px solid var(--border);border-radius:12px;margin-top:6px;cursor:pointer;background:var(--surface)}
+.rk-t:hover{border-color:color-mix(in srgb,var(--primary) 40%,var(--border))}
+.rk-t .no{font-weight:800;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rk-t .sub{min-width:0}
+.rk-t .sub b{display:block;font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-t .sub span{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-pill{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap}
+.rk-pill.met{background:var(--success-soft);color:var(--success)}
+.rk-pill.late{background:var(--danger-soft);color:var(--danger)}
+.rk-pill.none{background:var(--surface-muted);color:var(--muted);border:1px solid var(--border)}
+@media (max-width:640px){.rk-row{grid-template-columns:28px 1fr 100px}.rk-row .rk-jira{display:none}.rk-sum{grid-template-columns:1fr 1fr}}
+</style>
+<style id="sidebar-v2">
+/* Sidebar, second pass: sections in a scrolling column, the team (load and
+   chat) pinned at the bottom, and a collapsed rail that keeps every icon
+   instead of hiding the whole menu. Last in the page so it settles the older
+   layered rules above. */
+:root { --sidebar-rail-w: 64px; --side-ease: cubic-bezier(.2, .7, .2, 1); }
+
+.crm-sidebar {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 12px 10px;
+  transition: width .2s var(--side-ease), flex-basis .2s var(--side-ease), padding .2s var(--side-ease);
+}
+.crm-sidebar.no-anim, .crm-sidebar.no-anim * { transition: none !important; }
+
+.crm-side-title { flex: 0 0 auto; }
+.crm-side-name { overflow: hidden; text-overflow: ellipsis; }
+.crm-sidebar-toggle svg { transition: transform .2s var(--side-ease); }
+.crm-sidebar.collapsed .crm-sidebar-toggle svg { transform: rotate(180deg); }
+
+.crm-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--ink-text-rgb), .14) transparent;
+  padding-bottom: 6px;
+}
+.crm-nav::-webkit-scrollbar { width: 6px; }
+.crm-nav::-webkit-scrollbar-thumb { background: rgba(var(--ink-text-rgb), .14); border-radius: 6px; }
+
+.crm-nav-section { margin-top: 14px; }
+.crm-nav-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.crm-nav-section-title::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: rgba(var(--ink-text-rgb), .07);
+}
+
+.crm-nav-btn {
+  min-height: 36px;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background .14s ease, color .14s ease, padding .2s var(--side-ease);
+}
+.crm-nav-btn:active { transform: scale(.985); }
+.crm-nav-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity .14s ease;
+}
+
+#chat-open-btn { --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z'/%3E%3Cpath d='M8.5 12h.01M12 12h.01M15.5 12h.01'/%3E%3C/svg%3E"); }
+.chat-online-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: rgba(var(--ink-text-rgb), .55);
+}
+.chat-online-count::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .18); }
+.chat-online-count + .chat-unread-badge { margin-left: 6px; }
+
+/* Team: load and chat, always in view at the bottom. */
+.crm-side-team {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(var(--ink-text-rgb), .08);
+}
+.crm-side-team .workload-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+  white-space: normal;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.crm-side-team .workload-bar::before { display: none; }
+.crm-side-team .agent-pill {
+  width: 100%;
+  min-width: 0;
+  height: 27px;
+  justify-content: space-between;
+  padding: 0 4px 0 9px;
+}
+.crm-side-team .agent-pill:hover { transform: none; }
+.crm-side-team .board-pulse {
+  display: block;
+  padding: 0 4px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  white-space: normal;
+  color: rgba(var(--ink-text-rgb), .5);
+}
+.crm-side-team .board-pulse:empty { display: none; }
+
+/* Collapsed rail (wide screens only; on narrow ones the sidebar is a block
+   above the board and always open). */
+@media (min-width: 981px) {
+  .crm-sidebar.collapsed {
+    width: var(--sidebar-rail-w);
+    flex-basis: var(--sidebar-rail-w);
+    padding: 12px 8px;
+    overflow: hidden;
+  }
+  .crm-sidebar.collapsed .crm-side-title {
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 0 12px;
+  }
+  .crm-sidebar.collapsed .crm-side-title-text { display: flex; justify-content: center; }
+  .crm-sidebar.collapsed .crm-side-name { display: none; }
+  .crm-sidebar.collapsed .crm-nav { display: flex; scrollbar-width: none; }
+  .crm-sidebar.collapsed .crm-nav::-webkit-scrollbar { display: none; }
+  .crm-sidebar.collapsed #support-subnav {
+    display: grid;
+    margin: 2px 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+  .crm-sidebar.collapsed .crm-nav-section { margin-top: 8px; }
+  .crm-sidebar.collapsed .crm-nav-section-title { height: 10px; padding: 0 8px; }
+  .crm-sidebar.collapsed .crm-nav-section-title > span { display: none; }
+  .crm-sidebar.collapsed .crm-nav-btn {
+    justify-content: center;
+    gap: 0;
+    padding: 9px 0;
+  }
+  .crm-sidebar.collapsed #support-subnav .crm-nav-btn { padding: 7px 0; }
+  .crm-sidebar.collapsed .crm-nav-label { flex: 0 0 0; width: 0; opacity: 0; }
+  .crm-sidebar.collapsed .crm-nav-btn.active::after { left: -8px; }
+  /* Counts become a small badge on the icon's corner. */
+  .crm-sidebar.collapsed .crm-nav-btn .spam-count-badge {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    margin: 0;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 9.5px;
+    line-height: 16px;
+  }
+  .crm-sidebar.collapsed .chat-online-count { display: none; }
+  .crm-sidebar.collapsed .crm-side-team > .crm-nav-section-title > span { display: none; }
+  .crm-sidebar.collapsed .crm-side-team .workload-bar { grid-template-columns: 1fr; gap: 4px; }
+  .crm-sidebar.collapsed .crm-side-team .agent-pill {
+    height: auto;
+    flex-direction: column;
+    gap: 2px;
+    padding: 3px 0;
+    font-size: 10px;
+    letter-spacing: .02em;
+  }
+  .crm-sidebar.collapsed .crm-side-team .agent-pill .cnt { margin: 0; min-width: 24px; height: 16px; font-size: 10.5px; }
+  .crm-sidebar.collapsed .crm-side-team .agent-pill .pill-focus { display: none; }
+  .crm-sidebar.collapsed .crm-side-team .board-pulse { display: none; }
+}
+
+@media (max-width: 980px) {
+  .crm-sidebar { overflow: visible; }
+  .crm-nav { overflow: visible; }
+  .crm-side-team .workload-bar { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crm-sidebar, .crm-sidebar * { transition: none !important; }
+}
+</style>
+<style id="chat-style">
+/* Team chat dock: opens beside the sidebar (left set from the sidebar's edge). */
+.chat-dock {
+  position: fixed;
+  left: var(--chat-left, 252px);
+  bottom: 16px;
+  z-index: 1150;
+  width: min(760px, calc(100vw - var(--chat-left, 252px) - 16px));
+  height: min(560px, calc(100dvh - 110px));
+  display: grid;
+  grid-template-columns: 236px 1fr;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(10, 12, 30, .32), 0 2px 8px rgba(10, 12, 30, .12);
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(10px) scale(.985);
+  transform-origin: bottom left;
+  transition: opacity .16s ease, transform .18s cubic-bezier(.2, .7, .2, 1);
+}
+.chat-dock.open { opacity: 1; transform: none; }
+.chat-dock[hidden] { display: none; }
+
+.chat-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 92%, var(--accent-a, #7c5cff) 8%);
+}
+.chat-side-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 14px 14px 8px; }
+.chat-side-head strong { font-size: 15px; }
+.chat-side-sub { font-size: 11.5px; color: var(--muted); }
+.chat-search {
+  margin: 0 10px 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.chat-convs { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 6px 10px; overscroll-behavior: contain; }
+.chat-convs-label { padding: 10px 8px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.chat-conv {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .12s ease;
+}
+.chat-conv:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.chat-conv.active { background: color-mix(in srgb, var(--accent-a, #7c5cff) 16%, transparent); }
+.chat-conv-av { position: relative; flex: 0 0 auto; }
+.chat-conv-av .chat-dot { position: absolute; right: -1px; bottom: -1px; box-shadow: 0 0 0 2px var(--surface); }
+.chat-conv-text { display: grid; min-width: 0; flex: 1 1 auto; }
+.chat-conv-title { font-size: 13px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-conv-sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-conv.unread .chat-conv-title, .chat-conv.unread .chat-conv-sub { font-weight: 800; color: var(--text); }
+.chat-conv-n { flex: 0 0 auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--rose-600, #e11d48); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+
+.chat-av {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  color: #fff;
+  background: linear-gradient(135deg, var(--av-c, #7c5cff), color-mix(in srgb, var(--av-c, #7c5cff) 55%, #000));
+}
+.chat-av img { width: 100%; height: 100%; object-fit: cover; }
+.chat-av-team { width: 30px; height: 30px; font-size: 15px; background: linear-gradient(135deg, #7c5cff, #ec4899); }
+.chat-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--slate-400, #94a3b8); flex: 0 0 auto; }
+.chat-dot.on { background: #22c55e; }
+
+.chat-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.chat-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--border); }
+.chat-head-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.chat-head-who > span:last-child { display: grid; min-width: 0; }
+.chat-head-who strong { font-size: 14.5px; }
+.chat-head-who small { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.chat-x { width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--border); background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.chat-x:hover { color: var(--text); background: color-mix(in srgb, var(--text) 6%, transparent); }
+
+.chat-thread { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px 6px; overscroll-behavior: contain; contain: content; }
+.chat-empty { height: 100%; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 13.5px; padding: 20px; }
+.chat-day { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.chat-day::before, .chat-day::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.chat-msg { display: flex; align-items: flex-start; gap: 9px; margin-top: 10px; }
+.chat-msg.grouped { margin-top: 3px; }
+.chat-msg-gap { width: 28px; flex: 0 0 28px; }
+.chat-msg-body { display: grid; gap: 3px; min-width: 0; max-width: 78%; }
+.chat-msg-meta { display: flex; align-items: baseline; gap: 8px; font-size: 12px; color: var(--muted); }
+.chat-msg-meta strong { color: var(--text); font-size: 12.5px; }
+.chat-bubble {
+  padding: 8px 12px;
+  border-radius: 4px 14px 14px 14px;
+  background: color-mix(in srgb, var(--text) 6%, var(--surface));
+  border: 1px solid var(--border);
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.chat-msg.grouped .chat-bubble { border-radius: 14px; }
+.chat-bubble a { color: var(--blue-500, #3b82f6); text-decoration: underline; }
+.chat-msg.mine { flex-direction: row-reverse; }
+.chat-msg.mine .chat-msg-gap { display: none; }
+.chat-msg.mine .chat-msg-body { justify-items: end; }
+.chat-msg.mine .chat-bubble {
+  border-radius: 14px 4px 14px 14px;
+  background: linear-gradient(135deg, #7c5cff, #6d4aff);
+  border-color: transparent;
+  color: #fff;
+}
+.chat-msg.mine.grouped .chat-bubble { border-radius: 14px; }
+.chat-msg.mine .chat-bubble a { color: #fff; }
+.chat-msg.tagged .chat-bubble { border-color: color-mix(in srgb, #f59e0b 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, #f59e0b 16%, transparent); }
+.chat-at { font-weight: 800; color: var(--accent-a, #7c5cff); }
+.chat-at.me { background: color-mix(in srgb, #f59e0b 24%, transparent); color: inherit; border-radius: 5px; padding: 0 3px; }
+.chat-msg.mine .chat-at { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
+
+.chat-compose { position: relative; padding: 8px 12px 12px; border-top: 1px solid var(--border); }
+.chat-hint { font-size: 12px; color: var(--amber-700, #b45309); padding: 0 4px 6px; }
+.chat-hint[hidden] { display: none; }
+.chat-compose-row { display: flex; align-items: flex-end; gap: 8px; }
+#chat-input {
+  flex: 1 1 auto;
+  resize: none;
+  min-height: 40px;
+  max-height: 140px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+#chat-input:focus { outline: none; border-color: color-mix(in srgb, #7c5cff 60%, var(--border)); box-shadow: 0 0 0 3px color-mix(in srgb, #7c5cff 18%, transparent); }
+.chat-send { width: 40px; height: 40px; border-radius: 12px; border: 0; background: linear-gradient(135deg, #7c5cff, #ec4899); color: #fff; display: grid; place-items: center; cursor: pointer; flex: 0 0 auto; transition: transform .12s ease, filter .12s ease; }
+.chat-send:hover { filter: brightness(1.08); }
+.chat-send:active { transform: scale(.95); }
+.chat-mention-pop {
+  position: absolute;
+  left: 12px;
+  bottom: calc(100% - 4px);
+  width: min(300px, calc(100% - 24px));
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 14px 34px rgba(10, 12, 30, .22);
+  z-index: 2;
+}
+.chat-mention-pop[hidden] { display: none; }
+.chat-pick { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.chat-pick > span:not(.chat-av) { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-pick.sel, .chat-pick:hover { background: color-mix(in srgb, #7c5cff 16%, transparent); }
+
+@media (max-width: 980px) {
+  .chat-dock { left: 8px !important; right: 8px; width: auto; bottom: 8px; grid-template-columns: 1fr; grid-template-rows: 150px 1fr; height: calc(100dvh - 90px); }
+  .chat-side { border-right: 0; border-bottom: 1px solid var(--border); }
+}
+@media (prefers-reduced-motion: reduce) { .chat-dock { transition: none; } }
+</style>
+<style id="inky-panel-style">
+/* Ask Inky as a window on the ticket's right (Notes is on its left). */
+#email-modal.inky-docked { gap: 14px; }
+#email-modal.inky-docked > .modal:not(#com-sheet) { min-width: 0; }
+#email-modal > .inky-ask.inky-panel {
+  margin: 0;
+  padding: 0;
+  flex: 0 0 360px;
+  width: 360px;
+  min-height: min(420px, 86vh);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--indigo-600) 28%, var(--border));
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  box-shadow: 0 30px 80px rgba(8, 6, 40, .35), 0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent);
+  animation: ipIn .32s cubic-bezier(.2, .9, .3, 1.1) both;
+}
+#email-modal > .inky-ask.inky-panel[hidden] { display: none; }
+#email-modal > .inky-ask.inky-panel.ip-closing { animation: ipOut .17s ease-in both; pointer-events: none; }
+@keyframes ipIn { from { opacity: 0; transform: translateX(-32px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes ipOut { to { opacity: 0; transform: translateX(-26px) scale(.97); } }
+.inky-panel .inky-ask-head {
+  flex: 0 0 auto;
+  margin: 0;
+  gap: 10px;
+  padding: 16px 16px 14px;
+  color: #fff;
+  background:
+    radial-gradient(220px 120px at 100% 0%, rgba(236, 72, 153, .28), transparent 70%),
+    linear-gradient(135deg, #1e1b4b, #3b2a8c);
+}
+.inky-panel .inky-title-face { font-size: 22px; }
+.inky-ask-titles { display: grid; min-width: 0; }
+.inky-ask-titles small { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
+.inky-ask-titles strong { font-size: 15.5px; }
+.inky-panel .inky-ask-close {
+  width: 30px; height: 30px; border-radius: 9px;
+  display: grid; place-items: center;
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
+}
+.inky-panel .inky-ask-close:hover { background: rgba(255, 255, 255, .16); }
+.inky-ask-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px 16px; overscroll-behavior: contain; }
+.inky-panel .inky-ask-sec {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--indigo-600) 4%, var(--surface));
+}
+.inky-panel .inky-ask-sec h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.inky-panel .inky-handover { white-space: pre-wrap; font: inherit; font-size: 12.5px; margin: 0; }
+/* Not inside the ticket any more: the old in-ticket box rule must not apply. */
+.modal .inky-ask:not(.inky-panel) { display: none; }
+@media (max-width: 1099px) {
+  #email-modal.inky-docked { gap: 0; }
+  #email-modal > .inky-ask.inky-panel {
+    position: fixed;
+    z-index: 3;
+    right: 12px;
+    top: 24px;
+    bottom: 16px;
+    width: min(380px, calc(100vw - 24px));
+    height: auto !important;
+    max-height: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #email-modal > .inky-ask.inky-panel, #email-modal > .inky-ask.inky-panel.ip-closing { animation: none; }
+}
+</style>
 </head>
 <body>
 <header>
@@ -8999,41 +9514,54 @@ body > header :focus-visible,
   <div id="build-version-label" style="padding:10px 14px 0;font-size:13px;color:var(--slate-400);">Build: checking...</div>
 </div>
     </div>
-    <div class="workload-bar" id="workload-bar"></div>
-    <div class="board-pulse" id="board-pulse" title="What happened on the board in the last hour"></div>
   </div>
 </header>
 <div class="crm-shell">
   <aside class="crm-sidebar" id="crm-sidebar">
     <div class="crm-side-title">
-      <span class="crm-side-title-text"><span class="crm-side-mark">Q</span>Quinta CRM</span>
-      <button class="crm-sidebar-toggle" id="crm-sidebar-toggle" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">‹</button>
+      <span class="crm-side-title-text"><span class="crm-side-mark">Q</span><span class="crm-side-name">Quinta CRM</span></span>
+      <button class="crm-sidebar-toggle" id="crm-sidebar-toggle" type="button" title="Collapse sidebar" aria-label="Collapse sidebar" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
     </div>
-    <div class="crm-nav">
+    <!-- Labels sit in .crm-nav-label so the collapsed rail can hide them and
+         keep the icons; every button carries a title for the rail's tooltip. -->
+    <nav class="crm-nav" aria-label="Main">
       <div class="crm-nav-group">
-        <div class="crm-nav-section-title">CRM</div>
-        <button class="crm-nav-btn active" id="board-view-btn">Support Board</button>
+        <div class="crm-nav-section-title"><span>Support</span></div>
+        <button class="crm-nav-btn active" id="board-view-btn" title="Support Board"><span class="crm-nav-label">Support Board</span></button>
         <div id="support-subnav">
-          <button class="crm-nav-btn" id="insights-view-btn">Insights</button>
-          <button class="crm-nav-btn" id="ticket-kpi-view-btn">Ticket KPIs</button>
+          <button class="crm-nav-btn" id="insights-view-btn" title="Insights"><span class="crm-nav-label">Insights</span></button>
+          <button class="crm-nav-btn" id="ticket-kpi-view-btn" title="Ticket KPIs"><span class="crm-nav-label">Ticket KPIs</span></button>
         </div>
-        <button class="crm-nav-btn" id="spam-view-btn">Spam Inbox <span class="spam-count-badge" id="spam-count" style="display:none">0</span></button>
-        <button class="crm-nav-btn" id="archive-view-btn">Archive Inbox <span class="spam-count-badge" id="archive-count" style="display:none">0</span></button>
-        <button class="crm-nav-btn" id="mail-view-btn">Received Mail</button>
-        <button class="crm-nav-btn" id="companies-view-btn">Companies</button>
-        <button class="crm-nav-btn" id="dashboard-view-btn">Data Hygiene</button>
-        <button class="crm-nav-btn" id="assignlog-view-btn">Assignment Log</button>
-        <button class="crm-nav-btn hidden" id="jira-tickets-view-btn">Jira Tickets</button>
+        <button class="crm-nav-btn" id="mail-view-btn" title="Received Mail"><span class="crm-nav-label">Received Mail</span></button>
+        <button class="crm-nav-btn" id="companies-view-btn" title="Companies"><span class="crm-nav-label">Companies</span></button>
+      </div>
+      <div class="crm-nav-section" aria-label="Inboxes">
+        <div class="crm-nav-section-title"><span>Inboxes</span></div>
+        <button class="crm-nav-btn" id="spam-view-btn" title="Spam Inbox"><span class="crm-nav-label">Spam Inbox</span> <span class="spam-count-badge" id="spam-count" style="display:none">0</span></button>
+        <button class="crm-nav-btn" id="archive-view-btn" title="Archive Inbox"><span class="crm-nav-label">Archive Inbox</span> <span class="spam-count-badge" id="archive-count" style="display:none">0</span></button>
+      </div>
+      <div class="crm-nav-section" aria-label="Oversight">
+        <div class="crm-nav-section-title"><span>Oversight</span></div>
+        <button class="crm-nav-btn" id="dashboard-view-btn" title="Data Hygiene"><span class="crm-nav-label">Data Hygiene</span></button>
+        <button class="crm-nav-btn" id="assignlog-view-btn" title="Assignment Log"><span class="crm-nav-label">Assignment Log</span></button>
+        <button class="crm-nav-btn hidden" id="jira-tickets-view-btn" title="Jira Tickets"><span class="crm-nav-label">Jira Tickets</span></button>
       </div>
       <div class="crm-nav-section" aria-label="QT-Tools">
-        <div class="crm-nav-section-title">QT-Tools</div>
-        <button class="crm-nav-btn" id="projects-view-btn">Projects</button>
-        <button class="crm-nav-btn" id="qt-seize-view-btn">QT Seize</button>
+        <div class="crm-nav-section-title"><span>QT-Tools</span></div>
+        <button class="crm-nav-btn" id="projects-view-btn" title="Projects"><span class="crm-nav-label">Projects</span></button>
+        <button class="crm-nav-btn" id="qt-seize-view-btn" title="QT Seize"><span class="crm-nav-label">QT Seize</span></button>
         <!-- Admin only: hidden by syncRoleRestrictedControls, and the endpoint
              behind it is requireAdmin, so hiding the button is presentation
              rather than the actual access control. -->
-        <button class="crm-nav-btn admin-only" id="qt-detect-view-btn" style="display:none;">QT Detect</button>
+        <button class="crm-nav-btn admin-only" id="qt-detect-view-btn" style="display:none;" title="QT Detect"><span class="crm-nav-label">QT Detect</span></button>
       </div>
+    </nav>
+    <!-- Team: who carries what (moved here from the header) and the chat. -->
+    <div class="crm-side-team" aria-label="Team">
+      <div class="crm-nav-section-title"><span>Team load</span></div>
+      <div class="workload-bar" id="workload-bar"></div>
+      <div class="board-pulse" id="board-pulse" title="What happened on the board in the last hour"></div>
+      <button class="crm-nav-btn" id="chat-open-btn" type="button" title="Team chat"><span class="crm-nav-label">Team chat</span><span class="chat-online-count" id="chat-online-count" hidden></span><span class="spam-count-badge chat-unread-badge" id="chat-unread" style="display:none">0</span></button>
     </div>
   </aside>
   <main class="crm-main">
@@ -9361,6 +9889,7 @@ body > header :focus-visible,
       <button class="btn-out" id="kpi-refresh-now" type="button" style="font-size:13px;padding:3px 9px;" title="Pulls again - the figures themselves only change at 00:00, 09:00, 12:00 and 16:00 (Tunisia time)">Refresh</button>
       <button class="btn-out" id="kpi-force-update" type="button" style="font-size:13px;padding:3px 9px;" title="Recalculates the figures now from the current tickets, for everyone, without waiting for the next update" hidden>Update now</button>
       <button class="btn-out" id="kpi-day-report-btn" type="button" style="font-size:13px;padding:3px 9px;" title="Every ticket resolved on a day, by agent (Tunisia time)" hidden>Day report</button>
+      <button class="btn-out" id="ranking-btn" type="button" style="font-size:13px;padding:3px 9px;" title="Support ranking: who resolved the most, with SLA and Jira SLA" hidden>&#127942; Ranking</button>
     </div>
   </div>
   <!-- Admins only: every ticket since the board went live. Filled by the KPI
@@ -10652,7 +11181,42 @@ async function inkyTemplates(){
   catch(_){inkyTemplatesCache={at:Date.now(),list:[]};}
   return inkyTemplatesCache.list;
 }
-function inkyCloseAsk(){const el=document.getElementById('inky-ask');if(el){el.hidden=true;el.innerHTML='';el.dataset.ticket='';}document.getElementById('em-inky-btn')?.classList.remove('active');}
+/* Ask Inky opens as its own window on the ticket's right, the mirror of the
+   Notes window on its left, rather than pushing the email down from the top.
+   The element moves out of the ticket into #email-modal (a flex row) once;
+   it is as tall as the ticket, and below 1100px it floats over the ticket's
+   right edge instead (CSS), like Notes does on the left. */
+let inkyAskHeightObs=null;
+function inkyAskTicketSheet(){return document.querySelector('#email-modal > .modal:not(#com-sheet)');}
+function inkySyncAskHeight(){const el=document.getElementById('inky-ask'),tm=inkyAskTicketSheet();if(!el||!tm||el.hidden)return;const h=tm.offsetHeight;el.style.height=window.innerWidth>=1100&&h?h+'px':'';}
+function inkyDockAsk(el){
+  const em=document.getElementById('email-modal'),tm=inkyAskTicketSheet();if(!em||!tm)return;
+  const before=em.classList.contains('inky-docked')?null:tm.getBoundingClientRect().left;
+  if(el.parentElement!==em||el.previousElementSibling!==tm)em.insertBefore(el,tm.nextSibling);
+  el.classList.add('inky-panel');el.classList.remove('ip-closing');
+  em.classList.add('inky-docked');
+  if(typeof npGlide==='function')npGlide(tm,before);
+  if(!inkyAskHeightObs&&typeof ResizeObserver==='function'){inkyAskHeightObs=new ResizeObserver(inkySyncAskHeight);inkyAskHeightObs.observe(tm);}
+  inkySyncAskHeight();
+}
+window.addEventListener('resize',inkySyncAskHeight,{passive:true});
+function inkyCloseAsk(){
+  const el=document.getElementById('inky-ask');
+  document.getElementById('em-inky-btn')?.classList.remove('active');
+  if(!el)return;
+  const em=document.getElementById('email-modal'),tm=inkyAskTicketSheet();
+  const finish=animated=>{
+    // Re-opened while sliding out: leave it open.
+    if(animated&&!el.classList.contains('ip-closing'))return;
+    const before=tm&&em?.classList.contains('inky-docked')?tm.getBoundingClientRect().left:null;
+    el.hidden=true;el.innerHTML='';el.dataset.ticket='';el.style.height='';el.classList.remove('ip-closing');
+    em?.classList.remove('inky-docked');
+    if(typeof npGlide==='function')npGlide(tm,before);
+  };
+  // Slide out when it is showing in an open ticket; otherwise just reset.
+  if(!el.hidden&&em?.classList.contains('open')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){el.classList.add('ip-closing');setTimeout(()=>finish(true),170);}
+  else finish();
+}
 async function inkyOpenAsk(id){
   const el=document.getElementById('inky-ask');
   if(!el)return;
@@ -10664,11 +11228,12 @@ async function inkyOpenAsk(id){
   const health=inkyHealthFor(id);
   const moodHtml=mood.level==='calm'?'<span class="inky-chip good">Calm tone</span>':`<span class="inky-chip ${mood.level==='angry'?'bad':'warn'}">${mood.level==='angry'?'Sounds very unhappy':'Sounds unhappy'}</span> <span class="inky-muted">${esc(mood.reasons.join(', '))}</span>`;
   const healthHtml=health?`<span class="inky-chip ${health.level==='risk'?'bad':health.level==='watch'?'warn':'good'}">${esc(health.company)}: ${health.score}/100</span> <span class="inky-muted">${esc(health.reasons.join(' · ')||'no worries')}</span>`:'';
-  el.innerHTML=`<div class="inky-ask-head"><span class="inky-title-face" aria-hidden="true">&#128025;</span><strong>Inky's read</strong><button type="button" class="inky-ask-close" aria-label="Close" data-inky-ask-close>&times;</button></div>
-    <div class="inky-ask-row">${moodHtml}</div>${healthHtml?`<div class="inky-ask-row">${healthHtml}</div>`:''}
+  el.innerHTML=`<div class="inky-ask-head"><span class="inky-title-face" aria-hidden="true">&#128025;</span><span class="inky-ask-titles"><small>Ask Inky · ${esc(ticketDisplayNumber(id))}</small><strong>Inky's read</strong></span><button type="button" class="inky-ask-close" aria-label="Close" data-inky-ask-close>&times;</button></div>
+    <div class="inky-ask-body"><div class="inky-ask-row">${moodHtml}</div>${healthHtml?`<div class="inky-ask-row">${healthHtml}</div>`:''}
     <div class="inky-ask-sec"><h4>Similar tickets and how they were solved</h4><div id="inky-ask-similar" class="inky-muted"><span class="spinner-sm"></span> Looking…</div></div>
     <div class="inky-ask-sec"><h4>Suggested reply template</h4><div id="inky-ask-tpl" class="inky-muted"><span class="spinner-sm"></span> Looking…</div></div>
-    <div class="inky-ask-sec"><h4>Handover summary</h4><pre class="inky-handover">${esc(inkyHandoverText(id,'',agentIdentityCode(ticketAssignee[id])||'next agent').replace(/^Handover to [^.]+\.\n/,''))}</pre></div>`;
+    <div class="inky-ask-sec"><h4>Handover summary</h4><pre class="inky-handover">${esc(inkyHandoverText(id,'',agentIdentityCode(ticketAssignee[id])||'next agent').replace(/^Handover to [^.]+\.\n/,''))}</pre></div></div>`;
+  inkyDockAsk(el);
   el.querySelector('[data-inky-ask-close]').addEventListener('click',inkyCloseAsk);
   // Similar tickets (the server's lookup over the ticket history).
   fetch(`/api/tickets/${encodeURIComponent(id)}/similar?limit=4`,{credentials:'include'}).then(r=>r.ok?r.json():null).then(out=>{
@@ -11166,6 +11731,8 @@ function applyClientTimeZoneRule(){
     if(manualSupportOverride[id]===true)return;
     const by=ticketAssigneeBy[id];
     if(!by||by.from||!(now-Number(by.at||0)<86400000))return;
+    // A person picked this agent: the rule only corrects automatic picks.
+    if(by.by)return;
     // The ticket itself under a day old too, not just its assignment - a
     // ticket that sat unassigned and was picked up today is not new.
     const arrived=Date.parse(t.email?.receivedDateTime||ticketCreatedAt[id]||'');
@@ -11243,7 +11810,11 @@ function findExistingTicketForEmail(emailObj){const probe={id:'__probe__',email:
   // and a resolved match is never acted on silently any more: it becomes a
   // re-open request someone accepts or turns down (queueReopenRequest).
   if(Number.isFinite(probeTs)&&normalizeTicketStage(ticketState[ticket.id]||'new')!=='res'){const existingTs=Date.parse(ticket?.email?.receivedDateTime||ticketCreatedAt[ticket.id]||'');if(Number.isFinite(existingTs)&&Math.abs(probeTs-existingTs)>THREAD_FALLBACK_MAX_GAP_DAYS*86400000)continue;}return ticket;}return null;}
-function mergeEmailIntoExistingTicket(ticket,emailObj,subtypeId,opts={}){if(!ticket||!ticket.id||!emailObj)return false;ticket.email={...ticket.email,...emailObj};
+function mergeEmailIntoExistingTicket(ticket,emailObj,subtypeId,opts={}){if(!ticket||!ticket.id||!emailObj)return false;
+  // Who opened the ticket, kept before the merge replaces ticket.email with
+  // the latest message (an agent can be the requester: see the sender rule).
+  if(!ticket.requester&&ticket.email?.sender)ticket.requester=String(ticket.email.sender).trim().toLowerCase();
+  ticket.email={...ticket.email,...emailObj};
   // "Keep closed" on a re-open request: the reply is recorded on the ticket
   // (so the next one on this thread still finds it) and nothing else moves.
   if(opts.keepResolved&&normalizeTicketStage(ticketState[ticket.id]||'new')==='res'){const ce0=getClientEmail(emailObj);if(ce0)ticketClientEmail[ticket.id]=ce0;return true;}const ce=getClientEmail(emailObj);if(ce)ticketClientEmail[ticket.id]=ce;const csFromSender=csAgentFromSenderEmail(emailObj.sender);if(csFromSender&&!ticketCSOwner[ticket.id])ticketCSOwner[ticket.id]=csFromSender;const st=SUBTYPE_BY_ID[subtypeId]||null;if(!ticketSubtype[ticket.id]&&st)ticketSubtype[ticket.id]=st.id;if(!ticketPriority[ticket.id]&&st)ticketPriority[ticket.id]=st.priority;ticketHasNewReply[ticket.id]=true;
@@ -11269,9 +11840,21 @@ function mergeEmailIntoExistingTicket(ticket,emailObj,subtypeId,opts={}){if(!tic
   // (applyCompanyCSAssignments) doesn't undo it afterwards - same
   // protection a manual dropdown reassignment gets.
   if(ticketCategory[ticket.id]!=='Spam'){
+    /* Guarded, because every open board runs this for the same email (the
+       "already seen" list is per tab), each with a fresh timestamp: an agent's
+       reply took the ticket back on board after board, undoing a reassignment
+       made in between - the main source of REVERTED rows. Now:
+       - stamped with the email's own time, so every board computes the same
+         thing and a reassignment made after that email wins;
+       - not for a resolved ticket, which has no handling agent to follow;
+       - not when the agent is the ticket's requester (they asked for the
+         work; it is not theirs to handle). */
     const supportFromSender=supportAgentFromSenderEmail(emailObj.sender);
-    if(supportFromSender&&supportFromSender!==ticketAssignee[ticket.id]){
-      setTicketAssignee(ticket.id,supportFromSender);
+    const mailAt=Date.parse(emailObj.receivedDateTime||'')||0;
+    const isRequester=!!ticket.requester&&String(emailObj.sender||'').trim().toLowerCase()===ticket.requester;
+    const resolvedNow=normalizeTicketStage(ticketState[ticket.id]||'new')==='res';
+    if(supportFromSender&&supportFromSender!==ticketAssignee[ticket.id]&&!resolvedNow&&!isRequester&&mailAt>Number(ticketAssigneeTouchedAt[ticket.id]||0)){
+      setTicketAssignee(ticket.id,supportFromSender,mailAt,'mergeEmailIntoExistingTicket');
       ticketAssignmentMode[ticket.id]='support';
       manualSupportOverride[ticket.id]=true;
     }
@@ -11452,13 +12035,17 @@ function assignCaller(){
   const line=String(new Error().stack||'').split('\n')[3]||'';
   return (line.match(/at\s+([A-Za-z0-9_$.<>]+)/)||[,'?'])[1];
 }
+const AUTO_ASSIGN_SOURCES=new Set(['makeCard','ensureSupportAssignmentForTicket','mergeEmailIntoExistingTicket','mergeDatabaseTickets','clientTimeZoneRule','legacyMigration','leastLoaded','autoAssign','applyCompanyCS']);
 function setTicketAssignee(id,agent,ts,source){
   if(!id)return false;
   const next=agent||'';
   const stamp=Number(ts||boardNow());
   const prev=ticketAssignee[id]||'';
   const prevTs=Number(ticketAssigneeTouchedAt[id]||0);
-  if(ticketAssignee[id]===next&&prevTs>=stamp)return false;
+  // Same agent: nothing to do unless the caller brings a clock of its own (a
+  // live patch). Re-stamping an unchanged agent with 'now' let an automatic
+  // rule on an out-of-date board make its copy look newer than a real change.
+  if(ticketAssignee[id]===next&&(ts===undefined||prevTs>=stamp))return false;
   // A stamped older write must never replace a newer value. Call sites gate
   // this too, but centralising it means a missed one cannot cause a revert.
   if(prev&&next!==prev&&stamp<prevTs){
@@ -11476,17 +12063,24 @@ function setTicketAssignee(id,agent,ts,source){
     // session that carried it as the actor is what printed a CS agent's
     // initials against a support reassignment - so record no actor at all, and
     // let the audit view name it as the sync it was.
-    const actor=/^reconciled\//.test(why)?null
+    /* An automatic assignment (the default owner, workload, company rules,
+       a merged email, the database's copy, a patch carrying one of those)
+       is nobody's doing. It used to record whoever's board happened to run
+       it, which put a random colleague's initials on assignments they never
+       made. Only a change a person made here carries their name. */
+    const actor=(/^(reconciled|liveAuto)\//.test(why)||AUTO_ASSIGN_SOURCES.has(why))?null
       :/^liveSync\//.test(why)?why.split('/')[1]
       :currentUser();
-    ticketAssigneeBy[id]={by:actor,source:why,at:stamp,from:prev||''};
+    // to: the agent this record is about, so the server can tell a record
+    // that belongs to this assignment from one left over from another.
+    ticketAssigneeBy[id]={by:actor,source:why,at:stamp,from:prev||'',to:next};
     // Handed from one agent to another: the new owner starts with a full SLA.
     // Not the first assignment, and not a resolved ticket, whose met/breached
     // is already settled. A live-sync or reconciled change was reset on the
     // board (or server) that made it, and the restart point syncs with it.
     // Not for the client time zone rule's own correction: the client has been
     // waiting since the email arrived, and a fresh SLA would hide that.
-    if(prev&&next&&why!=='clientTimeZoneRule'&&!/^(liveSync|reconciled)\//.test(why)&&normalizeTicketStage(ticketState[id]||'new')!=='res'&&stamp>Number(ticketSlaResetAt[id]||0))ticketSlaResetAt[id]=stamp;
+    if(prev&&next&&why!=='clientTimeZoneRule'&&!/^(liveSync|liveAuto|reconciled)\//.test(why)&&normalizeTicketStage(ticketState[id]||'new')!=='res'&&stamp>Number(ticketSlaResetAt[id]||0))ticketSlaResetAt[id]=stamp;
     logAssignChange({id:String(id),from:prev||'(none)',to:next||'(none)',result:'applied',ts:stamp,prevTs,by:why,actor,at:Date.now()});
   }
   return true;
@@ -12011,6 +12605,14 @@ async function apiSaveState(payload){
       const out=await res.json().catch(()=>null);
       // Numbers for the tickets this save created (see ensureTicketNumber).
       if(adoptServerTicketNumbers(out?.ticketNumbers))renderActiveView();
+      // The server kept its own agent on these tickets and refused ours (a tie,
+      // or a ticket bouncing between agents). Our own live echo is ignored, so
+      // take the stored agent from the reply, or the next save would try again.
+      let heldTaken=0;
+      Object.entries(out?.assignHeld||{}).forEach(([id,h])=>{
+        if(h&&setTicketAssignee(id,h.agent||'',Number(h.at)||1,'reconciled/server'))heldTaken++;
+      });
+      if(heldTaken){updateWorkload();renderActiveView();}
       const refused=Array.isArray(out?.refused)?out.refused:[];
       if(refused.length){
         const fields=[...new Set(refused.map(r=>String(r?.field||'')))];
@@ -12440,7 +13042,9 @@ function dbRowFieldClocks(row){
     row.events.forEach(e=>{
       const at=Date.parse(e?.createdAt||'')||0;
       if(e?.eventType==='ticket_status_changed'&&at>statusAt)statusAt=at;
-      else if(e?.eventType==='ticket_assignedAgent_changed'&&at>assignAt)assignAt=at;
+      // The board's own time for the assignment when the event carries it;
+      // when the event was written is always later and outranked newer changes.
+      else if(e?.eventType==='ticket_assignedAgent_changed'){const c=Number(e?.metadata?.assigneeTouchedAt||0)||at;if(c>assignAt)assignAt=c;}
     });
   }
   return{statusAt:statusAt||created,assignAt:assignAt||created};
@@ -12491,7 +13095,7 @@ function mergeDatabaseTickets(dbTickets){
     // Unconditionally taking the DB value re-imposed whatever assignee was
     // last written to Postgres over a newer local assignment on every load.
     if(row.assignedAgent&&dbAssignAt>=Number(ticketAssigneeTouchedAt[id]||0)){
-      setTicketAssignee(id,normalizeSupportAgent(row.assignedAgent)||row.assignedAgent,dbAssignAt);
+      setTicketAssignee(id,normalizeSupportAgent(row.assignedAgent)||row.assignedAgent,dbAssignAt,'mergeDatabaseTickets');
     }
     // A CS owner somebody chose on this board outranks the row until the
     // server says otherwise (its state and live patches carry API changes).
@@ -12650,7 +13254,9 @@ function applyBoardPatch(p){
         // c.byActor is set only when the sending session's own payload asked
         // for this value. Null means the server reconciled it - a merge, or the
         // database's copy winning - and no agent is responsible for it.
-        const src=c.byActor?('liveSync/'+c.byActor):'reconciled/server';
+        // byActor is the person the change is recorded against where it was
+        // made; bySource the automatic rule, when no person made it.
+        const src=c.byActor?('liveSync/'+c.byActor):(c.bySource&&!/^(liveSync|liveAuto|reconciled)\//.test(c.bySource)?('liveAuto/'+c.bySource):'reconciled/server');
         if(setTicketAssignee(id,c.value,remoteTs>0?remoteTs:1,src))touched++;
         return;
       }
@@ -12667,7 +13273,7 @@ function applyBoardPatch(p){
   rebuildTagged();
   updateWorkload();updateSpamBadge();updateArchiveBadge();updateJiraBadge();
   updateCompanyFilter();
-  renderActiveView();
+  scheduleLiveRender();
   if(p.actor&&p.actor!==currentUser()){
     setLiveIndicator('active','Last update from '+p.actor+' at '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
   }
@@ -12750,6 +13356,8 @@ function startLiveSync(){
   es.addEventListener('hello',e=>{
     try{liveRev=Number(JSON.parse(e.data)?.rev)||liveRev;}catch(_){}
     setLiveIndicator('active','Live');
+    // (Re)connected: catch up on chat messages sent while this board was away.
+    if(typeof chatInitAfterLogin==='function')chatInitAfterLogin();
   });
   es.addEventListener('board_patch',e=>{
     liveRev=Number(e.lastEventId)||liveRev;
@@ -12768,6 +13376,9 @@ function startLiveSync(){
     liveRev=Number(e.lastEventId)||liveRev;
     try{applyAgentLeave(JSON.parse(e.data)?.leave);}catch(err){console.warn('agent_leave parse failed',err);}
   });
+  // Team chat: only frames this person may read reach this board.
+  es.addEventListener('chat_message',e=>{try{chatOnLiveMessage(JSON.parse(e.data));}catch(err){console.warn('chat message failed',err);}});
+  es.addEventListener('chat_presence',e=>{try{chatOnPresence(JSON.parse(e.data));}catch(_){}});
   es.addEventListener('translation_ready',e=>{
     liveRev=Number(e.lastEventId)||liveRev;
     try{
@@ -12969,8 +13580,12 @@ function normalizeLegacyAssignmentModes(){
     if(CS_AGENTS.includes(assignee)){
       if(!ticketCSOwner[id])ticketCSOwner[id]=assignee;
       // Never overwrite a deliberate assignment during a data migration.
-      if(!manualSupportOverride[id]){
-        setTicketAssignee(id,fallbackSupportOwner(id,clientTimeZoneForTicket(id,t.email)),undefined,'legacyMigration');
+      // And only genuinely old data: an assignment with no clock at all. A
+      // stamped one is a recent decision (the API can set any code), and
+      // re-running this on every board load picked a different fallback per
+      // board with a fresh clock, each undoing the last.
+      if(!manualSupportOverride[id]&&!Number(ticketAssigneeTouchedAt[id]||0)){
+        setTicketAssignee(id,fallbackSupportOwner(id,clientTimeZoneForTicket(id,t.email)),1,'legacyMigration');
         migrated++;
       }
       ticketAssignmentMode[id]='support';
@@ -17195,19 +17810,27 @@ async function renderAssignLogView(){
     // database's copy of the assignee winning. It has no actor by design, so it
     // must not fall back to naming the login whose save carried it.
     const reconciled=/^reconciled/i.test(src);
-    const how=reconciled?'Database sync'
+    // A board writing back a value it only heard about (live sync, the
+    // database): nobody's decision, and usually an out-of-date tab undoing a
+    // newer change. Named after the board that sent it, not the person whose
+    // change it once was.
+    const relayed=/^relay\//i.test(src);
+    const automatic=!reconciled&&!r.actor&&/^liveAuto\/|makeCard|ensureSupportAssignment|mergeEmailIntoExistingTicket|mergeDatabaseTickets|clientTimeZoneRule|legacyMigration|leastLoaded|autoAssign|applyCompanyCS/i.test(src);
+    const how=relayed?(r.actor?'Synced from another board':'Old value re-sent')
+      :reconciled?'Database sync'
       :/manual|applyTicketAgentSelection/i.test(src)?'Manual'
       :/liveSync/i.test(src)?'From '+esc(src.split('/')[1]||'another session')
       :/ensureSupportAssignment|leastLoaded|autoAssign|applyCompanyCS/i.test(src)?'Auto (workload)'
+      :/makeCard|mergeEmailIntoExistingTicket|clientTimeZoneRule|legacyMigration/i.test(src)?'Auto (default owner)'
       :/mergeDatabaseTickets/i.test(src)?'Sync'
       :src?esc(src):'-';
-    const actor=r.actor||(reconciled?'system':r.account)||'-';
+    const actor=r.actor||(relayed?(/\/liveAuto$/i.test(src)?'Automatic':'Unknown'):reconciled?'system':automatic?'Automatic':r.account)||'-';
     return `<tr style="border-top:1px solid var(--border);${r.isRevert?'background:rgba(var(--rose-500-rgb,244,63,94),.07);':''}">
       <td style="padding:9px 12px;white-space:nowrap;color:var(--muted);">${when?esc(when.toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})):'-'}</td>
       <td style="padding:9px 12px;"><div style="font-weight:700;">${ticketLabel}</div><div style="color:var(--muted);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.subject||'')}</div></td>
       <td style="padding:9px 12px;">${r.from?`<span class="agent-pill" style="--agent-accent:${agentColor(r.from)}">${esc(r.from)}</span>`:'<span style="color:var(--muted);">unassigned</span>'}</td>
       <td style="padding:9px 12px;">${r.to?`<span class="agent-pill" style="--agent-accent:${agentColor(r.to)}">${esc(r.to)}</span>`:'<span style="color:var(--muted);">unassigned</span>'}</td>
-      <td style="padding:9px 12px;white-space:nowrap;">${esc(actor)}${!reconciled&&r.account&&r.account!==actor?`<div style="color:var(--muted);font-size:12.5px;">login: ${esc(r.account)}</div>`:''}${reconciled?`<div style="color:var(--muted);font-size:12.5px;">not an agent action</div>`:''}</td>
+      <td style="padding:9px 12px;white-space:nowrap;">${esc(actor)}${automatic&&r.account?`<div style="color:var(--muted);font-size:12.5px;">ran on ${esc(r.account)}'s board</div>`:!reconciled&&r.account&&r.account!==actor?`<div style="color:var(--muted);font-size:12.5px;">login: ${esc(r.account)}</div>`:''}${reconciled?`<div style="color:var(--muted);font-size:12.5px;">not an agent action</div>`:''}</td>
       <td style="padding:9px 12px;white-space:nowrap;">${how}${r.isRevert?`<div style="color:var(--rose-600,#e11d48);font-weight:800;font-size:12.5px;">REVERTED${r.revertedAfterSeconds!==null?` after ${r.revertedAfterSeconds}s`:''}</div>`:''}</td>
     </tr>`;
   }).join('');
@@ -18289,8 +18912,14 @@ function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').
 function normalizeCoOwnerValue(v){return String(v||'').trim().toLowerCase().replace(/\s+/g,' ');}
 function normalizeOwnerKey(v){return normalizeCoOwnerValue(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();}
 function isoDaysAgo(d){return new Date(Date.now()-d*86400000).toISOString();}
-function fmtDate(iso){if(!iso)return'';const d=new Date(iso),now=new Date(),diff=now-d,mins=Math.floor(diff/60000);if(mins<1)return'Just now';if(mins<60)return mins+'m ago';const hrs=Math.floor(diff/3600000);if(hrs<24)return'Today '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});const days=Math.floor(diff/86400000);if(days===1)return'Yesterday '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});if(days<7)return d.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});}
-function fmtTime(ts){return new Date(ts).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});}
+// Built once: toLocale*String with options builds a new formatter on every
+// call, and the board formats a date or two per card on every redraw.
+const FMT_HM=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'});
+const FMT_WEEK=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const FMT_DAY=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+const FMT_TIME_DAY=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'});
+function fmtDate(iso){if(!iso)return'';const d=new Date(iso);if(isNaN(d))return'Invalid Date';const diff=Date.now()-d,mins=Math.floor(diff/60000);if(mins<1)return'Just now';if(mins<60)return mins+'m ago';const hrs=Math.floor(diff/3600000);if(hrs<24)return'Today '+FMT_HM.format(d);const days=Math.floor(diff/86400000);if(days===1)return'Yesterday '+FMT_HM.format(d);if(days<7)return FMT_WEEK.format(d);return FMT_DAY.format(d);}
+function fmtTime(ts){const d=new Date(ts);return isNaN(d)?'Invalid Date':FMT_TIME_DAY.format(d);}
 function senderName(s){if(!s)return'Unknown';if(s.startsWith('/O=')){const m=s.match(/CN=([^/]+)$/i);return m?m[1]:s;}const m=s.match(/^(.+?)@/);return m?m[1].replace(/[._-]/g,' '):s;}
 function parseJsonStream(text){const r=[];let d=0,s=-1,inS=false,e2=false;for(let i=0;i<text.length;i++){const c=text[i];if(e2){e2=false;continue;}if(c==='\\'&&inS){e2=true;continue;}if(c==='"'){inS=!inS;continue;}if(inS)continue;if(c==='{'){if(d===0)s=i;d++;}else if(c==='}'){d--;if(d===0&&s!==-1){try{r.push(JSON.parse(text.slice(s,i+1)));}catch(_){}s=-1;}}}return r;}
 function extractEmails(res){if(!res||res.isError)return[];if(Array.isArray(res.structuredContent))return res.structuredContent;if(res.structuredContent&&typeof res.structuredContent==='object'){const a=Object.values(res.structuredContent).find(v=>Array.isArray(v));if(a)return a;}const raw=(res.content||[]).map(c=>c.text||'').join('');if(raw.trim().startsWith('['))try{return JSON.parse(raw);}catch(_){}return parseJsonStream(raw);}
@@ -18789,9 +19418,19 @@ async function buildAgentUI(){
     ? 'You'
     : (loggedUser.username || 'User');
 
+  /* An admin who is also an agent on the roster (SFA: support, with admin
+     rights) is that agent - their tickets, notes, snoozes, alerts and SLA are
+     theirs. Admin rights come from the role (currentUserIsAdmin), never from
+     this name, so nothing they can do changes. Only an admin account that is
+     not an agent (a shared "admin" login) is 'ADMIN'. Before this every admin
+     was 'ADMIN', so an agent with admin rights never saw the notes that
+     tagged them, and their work was put down to "ADMIN". */
+  const rankingBtn=document.getElementById('ranking-btn');
+  if(rankingBtn)rankingBtn.hidden=!isPrivilegedUser;
+  const ownAgentCode = resolveUserAgentCode(loggedUser);
   const optionValue = isPrivilegedUser
-    ? 'ADMIN'
-    : (resolveUserAgentCode(loggedUser) || String(loggedUser.username || 'USER').toUpperCase());
+    ? (ownAgentCode && isKnownAgentCode(ownAgentCode) ? ownAgentCode : 'ADMIN')
+    : (ownAgentCode || String(loggedUser.username || 'USER').toUpperCase());
 
   const sel=document.getElementById('current-user');
   const label=document.getElementById('current-user-label');
@@ -19873,7 +20512,12 @@ function makeCard(ticket,isNew=false){
   ensureTicketNumber(id);
   const priority=ticketPriority[id]||ticket.priority;
   const agent=normalizeSupportAgent(ticketAssignee[id])||defaultSupportAgentForTicket(email,id);
-  if(ticketAssignee[id]!==agent)setTicketAssignee(id,agent);
+  // Drawing a card only fills in an agent for a ticket that has none. It used
+  // to replace any agent this board did not recognise - a board whose roster
+  // had not loaded yet, or was out of date - with a fresh timestamp, undoing
+  // a colleague's assignment from render. Stamped with the ticket's arrival
+  // so any real assignment, made anywhere, outranks it.
+  if(!ticketAssignee[id]&&agent)setTicketAssignee(id,agent,Date.parse(ticket.email?.receivedDateTime||ticketCreatedAt[id]||'')||1,'makeCard');
   // Who the mail put on the To/Cc line, for the assign menu and the hint next
   // to it. Computed once per card rather than per control.
   const taggedSupport=supportAgentsTaggedInEmail(email);
@@ -21012,7 +21656,7 @@ async function bulkAssign(agent){
   if(overLimit)showToast(takeLimitMessage()+` - ${overLimit} skipped`,'warn');
   if(!allowed.length)return showToast('You cannot reassign any of the selected tickets','warn');
   const before=captureTicketState(allowed,['assignee']);
-  allowed.forEach(id=>{const from=ticketAssignee[id]||'';setTicketAssignee(id,code,Date.now(),'bulk');inkyHandoverNote(id,from,code);});
+  allowed.forEach(id=>{const from=ticketAssignee[id]||'';setTicketAssignee(id,code,boardNow(),'bulk');manualSupportOverride[id]=true;inkyHandoverNote(id,from,code);});
   pushUndo(`Assigned ${allowed.length} ticket${allowed.length===1?'':'s'} to ${code}`,()=>restoreTicketState(before,['assignee']));
   if(allowed.length<all.length)showToast(`${all.length-allowed.length} skipped - not yours to reassign`);
   clearSelection();renderActiveView();
@@ -21363,7 +22007,40 @@ function safeCard(ticket){
   }
 }
 
-function renderBoard(){
+/* A cache that lives for one board redraw: values every card asks for (the
+   alert index, the mentions list) are worked out once instead of per card.
+   Nothing a redraw does changes them, and it is dropped when the redraw ends. */
+let boardRenderCache=null;
+function renderCached(key,fn){if(!boardRenderCache)return fn();if(!boardRenderCache.has(key))boardRenderCache.set(key,fn());return boardRenderCache.get(key);}
+function withBoardRenderCache(fn){if(boardRenderCache)return fn();boardRenderCache=new Map();try{return fn();}finally{boardRenderCache=null;}}
+function renderBoard(){liveRenderPending=false;return withBoardRenderCache(renderBoardNow);}
+/* Redraws caused by a colleague's change (live sync). A redraw rebuilds every
+   card and closes any open menu, so these are batched (several updates that
+   arrive together make one redraw) and held while this person is in the
+   middle of something on the board: typing in a card, an assign or snooze
+   menu open, a card being dragged. Their own actions still redraw at once. */
+let liveRenderPending=false,liveRenderTimer=null;
+function boardBusyForRedraw(){
+  if(viewMode!=='board')return false;
+  const a=document.activeElement;
+  if(a&&a.closest&&a.closest('#main-board,#lane-board')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return true;
+  if(document.querySelector('.agent-assign-wrap.open,#snooze-menu,.card.dragging'))return true;
+  if(document.getElementById('tr-pop')?.classList.contains('open'))return true;
+  return false;
+}
+function scheduleLiveRender(){
+  liveRenderPending=true;
+  if(liveRenderTimer)return;
+  const run=()=>{
+    liveRenderTimer=null;
+    if(!liveRenderPending)return;
+    if(boardBusyForRedraw()){liveRenderTimer=setTimeout(run,700);return;}
+    liveRenderPending=false;
+    renderActiveView();
+  };
+  liveRenderTimer=setTimeout(()=>requestAnimationFrame(run),90);
+}
+function renderBoardNow(){
   closeAllAgentMenus();
   notesPanelSync();
   closeSnoozeMenu();
@@ -21699,7 +22376,9 @@ document.getElementById('stage-filter').addEventListener('change',e=>{activeStag
 // wheel (only touch/trackpad swipes scroll it natively) - translate a
 // vertical wheel scroll into horizontal movement so it's reachable either way.
 document.getElementById('workload-bar').addEventListener('wheel',e=>{
-  if(e.deltaY===0)return;
+  // Only while it is a sideways strip; in the sidebar it wraps and the
+  // sidebar itself scrolls.
+  if(e.deltaY===0||e.currentTarget.scrollWidth<=e.currentTarget.clientWidth+1)return;
   e.preventDefault();
   e.currentTarget.scrollLeft+=e.deltaY;
 },{passive:false});
@@ -22636,7 +23315,7 @@ function renderEmContext(){
     noteLocalTake(id,agent);
     const before=captureTicketState([id],['assignee']);
     const handoverFrom=ticketAssignee[id]||'';
-    setTicketAssignee(id,agent,Date.now(),source);
+    setTicketAssignee(id,agent,boardNow(),source);
     inkyHandoverNote(id,handoverFrom,agent);
     // Same as the card's agent menu: a person's pick, so auto-assign keeps off it.
     if(source==='manual'){ticketAssignmentMode[id]='support';manualSupportOverride[id]=true;}
@@ -24778,7 +25457,11 @@ async function checkForBrowserNotifications(){
 /* My Alerts go to the agent tagged and nobody else - an admin used to get every
    tagged note on the board, which buried their own. Jira's notes are left out:
    they reach the agent as a Jira alert, and would otherwise arrive twice. */
-function getMentions(user){const me=agentIdentityCode(user);const r=[];if(!me)return r;Object.entries(ticketComments).forEach(([tid,cs])=>{if(!Array.isArray(cs))return;const t=allTickets.find(x=>x.id===tid);cs.forEach((c,ci)=>{if(!c||c.jiraEvent)return;const normalizedTags=Array.isArray(c.tags)?c.tags.filter(t=>t!==AUTO_NOTE_TAG).map(agentIdentityCode).filter(Boolean):[];if(normalizedTags.includes(me))r.push({ticketId:tid,ci,comment:c,ticket:t,key:`${tid}:${ci}`});});});return r.sort((a,b)=>(b.comment.ts||0)-(a.comment.ts||0));}
+function getMentions(user){return renderCached('mentions:'+agentIdentityCode(user),()=>getMentionsUncached(user));}
+// The ticket is looked up only for notes that tag this person, through one
+// map: finding it in allTickets for every commented ticket on every call was
+// most of the time a board redraw took.
+function getMentionsUncached(user){const me=agentIdentityCode(user);const r=[];if(!me)return r;let byId=null;const ticketOf=tid=>{if(!byId)byId=new Map(allTickets.map(x=>[x.id,x]));return byId.get(tid);};Object.entries(ticketComments).forEach(([tid,cs])=>{if(!Array.isArray(cs))return;cs.forEach((c,ci)=>{if(!c||c.jiraEvent||!Array.isArray(c.tags)||!c.tags.length)return;const normalizedTags=c.tags.filter(t=>t!==AUTO_NOTE_TAG).map(agentIdentityCode).filter(Boolean);if(normalizedTags.includes(me))r.push({ticketId:tid,ci,comment:c,ticket:ticketOf(tid),key:`${tid}:${ci}`});});});return r.sort((a,b)=>(b.comment.ts||0)-(a.comment.ts||0));}
 function unreadMentionCountForTicket(ticketId,user=currentUser()){return getMentions(user).filter(m=>m.ticketId===String(ticketId)&&!isAlertRead(m.key,user)).length;}
 /* Tickets CS sent back from Resolved to this support agent. The send-back key
    carries its own timestamp, so a second send-back of the same ticket is a new
@@ -24797,13 +25480,33 @@ function getSendBackAlerts(user=currentUser()){
 function getTakenAlerts(user=currentUser()){
   const me=agentIdentityCode(user);
   if(!me)return[];
-  return Object.entries(ticketTakenAlerts)
-    .filter(([,e])=>e&&Number(e.at)>0&&agentIdentityCode(e.from)===me&&agentIdentityCode(e.to)!==me)
-    .map(([key,e])=>({ticketId:String(e.ticketId),entry:e,key:'taken:'+key}))
+  // One alert per ticket, per direction, per day - the same key the server
+  // files them under (takenAlertKey in server.js), so a ticket that flipped
+  // between two agents many times shows once, not 99+ times.
+  const byKey=new Map();
+  Object.values(ticketTakenAlerts).forEach(e=>{
+    if(!e||!(Number(e.at)>0)||agentIdentityCode(e.from)!==me||agentIdentityCode(e.to)===me)return;
+    const key=`${String(e.ticketId)}:${String(e.from||'').toUpperCase()}>${String(e.to||'').toUpperCase()}:${Math.floor(Number(e.at)/86400000)}`;
+    if(!byKey.has(key)||Number(byKey.get(key).at)<Number(e.at))byKey.set(key,e);
+  });
+  return [...byKey].map(([key,e])=>({ticketId:String(e.ticketId),entry:e,key:'taken:'+key}))
     .sort((a,b)=>Number(b.entry.at)-Number(a.entry.at));
 }
 function unreadSendBackAlertCountForTicket(ticketId,user=currentUser()){return getSendBackAlerts(user).filter(a=>a.ticketId===String(ticketId)&&!isAlertRead(a.key,user)).length;}
-function unreadAlertCountForTicket(ticketId,user=currentUser()){return unreadMentionCountForTicket(ticketId,user)+unreadJiraAlertCountForTicket(ticketId,user)+unreadSendBackAlertCountForTicket(ticketId,user);}
+function unreadAlertCountForTicket(ticketId,user=currentUser()){
+  // During a redraw every card asks: answer from one index built per redraw.
+  if(boardRenderCache){
+    const idx=renderCached('unreadIdx:'+agentIdentityCode(user),()=>{
+      const m=new Map();const add=id=>m.set(String(id),(m.get(String(id))||0)+1);
+      getMentions(user).forEach(x=>{if(!isAlertRead(x.key,user))add(x.ticketId);});
+      getJiraAlerts(user).forEach(a=>{if(!isJiraAlertRead(a.key,user))add(a.ticketId);});
+      getSendBackAlerts(user).forEach(a=>{if(!isAlertRead(a.key,user))add(a.ticketId);});
+      return m;
+    });
+    return idx.get(String(ticketId))||0;
+  }
+  return unreadMentionCountForTicket(ticketId,user)+unreadJiraAlertCountForTicket(ticketId,user)+unreadSendBackAlertCountForTicket(ticketId,user);
+}
 function getAlertFeed(user=currentUser()){
   const mentionFeed=getMentions(user).map(({ticketId,ci,comment,ticket,key})=>({type:'mention',ticketId,ci,comment,ticket,key,ts:Number(comment?.ts)||Date.parse(comment?.ts)||0,isUnread:!isAlertRead(key,user)}));
   const jiraFeed=getJiraAlerts(user).map(alert=>({type:'jira',ticketId:alert.ticketId,ticket:allTickets.find(t=>t.id===alert.ticketId)||null,key:alert.key,alert,ts:Number(alert.ts||0),isUnread:!isAlertRead(alert.key,user)}));
@@ -24827,6 +25530,501 @@ else if(item.type==='sla'){const w=item.warn;card.classList.add('sla-early');car
 else if(item.type==='taken'){const {entry}=item;const to=String(entry.to||'?');const by=String(entry.by||'');const how=by&&by!==to?`${esc(by)} moved it to <strong>${esc(to)}</strong>`:`<strong>${esc(to)}</strong> took it`;card.innerHTML=`${head(entry.at)}<div class="mention-from"><span class="mention-from-avatar" style="background:${ALL_AGENTS.includes(to)?agentColor(to):'var(--indigo-600)'}">${esc(to)}</span><span>Your ticket was reassigned - ${how}</span></div><div class="mention-footer"><button class="btn-mention-mark">Mark read</button> ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;}
 else{const alert=item.alert;const resolved=alert.kind==='jira_resolved';if(resolved)card.classList.add('jira-resolved');card.innerHTML=`${head(alert.ts)}<div class="mention-from"><span class="mention-from-avatar" style="background:${resolved?'#059669':'var(--sky-500)'};">${resolved?'&#10003;':'J'}</span><strong>${esc(alert.title||'Jira update')}</strong></div><div class="mention-comment">${esc(alert.message||'')}</div><div class="mention-footer"><button class="btn-mention-mark">Mark read</button> ${ticket?`<button class="btn-mention-view">Open ticket</button>`:''}</div>`;}
 card.querySelector('.btn-mention-mark')?.addEventListener('click',ev=>{ev.stopPropagation();markRead(item.key);});card.querySelector('.btn-mention-view')?.addEventListener('click',ev=>{ev.stopPropagation();openItem(item.key,ticket,opener);});card.addEventListener('click',()=>{if(ticket)openItem(item.key,ticket,opener);});list.appendChild(card);});}
+
+/* ---- Support ranking ---------------------------------------------------------
+   Who resolved the most tickets over a span of months, with their SLA met %
+   and the SLA of the Jira tickets they opened. Admin only (the server says so
+   too). The span defaults to the four-month period we are in - July-October,
+   November-February, March-June - and the arrows step a period at a time;
+   Edit picks any months. Clicking an agent lists the tickets they resolved. */
+const RANKING_ANCHOR_MONTH=6; // July
+const rankingState={from:'',to:'',data:null,agent:null,detail:null,filter:'all',tab:'tickets',loading:0};
+const rkMonthKey=(y,m)=>{const d=new Date(y,m,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
+const rkParse=k=>{const [y,m]=String(k).split('-').map(Number);return{y,m:m-1};};
+const rkMonthLabel=k=>{const {y,m}=rkParse(k);return new Date(y,m,1).toLocaleDateString('en-GB',{month:'short',year:'numeric'});};
+function rkPeriodOf(date){
+  const idx=date.getFullYear()*12+date.getMonth();
+  const start=idx-(((idx-RANKING_ANCHOR_MONTH)%4)+4)%4;
+  return{from:rkMonthKey(Math.floor(start/12),start%12),to:rkMonthKey(Math.floor((start+3)/12),(start+3)%12)};
+}
+function rkShift(step){
+  const {y,m}=rkParse(rankingState.from);
+  const p=rkPeriodOf(new Date(y,m+step*4,1));
+  rankingState.from=p.from;rankingState.to=p.to;
+}
+function rkPctClass(v){return v===null||v===undefined?'':v>=90?'rk-good':v>=75?'rk-mid':'rk-bad';}
+function rkPct(v){return v===null||v===undefined?'-':(Math.round(v*10)/10)+'%';}
+function rkQuery(){return 'from='+encodeURIComponent(rankingState.from)+'&to='+encodeURIComponent(rankingState.to)+'&tzOffset='+new Date().getTimezoneOffset();}
+function rkErr(code){return code==='admin_required'?'The ranking is for admins.':code==='span_too_long'?'Pick at most 24 months.':code==='from_after_to'?'The first month has to come before the last one.':code==='invalid_months'?'Pick two months.':String(code||'Something went wrong').replace(/_/g,' ');}
+function ensureRankingModal(){
+  let bg=document.getElementById('ranking-modal');
+  if(bg)return bg;
+  bg=document.createElement('div');
+  bg.className='rk-bg';bg.id='ranking-modal';
+  bg.innerHTML='<div class="rk" role="dialog" aria-modal="true" aria-labelledby="rk-title-text">'
+    +'<div class="rk-head"><span class="rk-trophy" aria-hidden="true">&#127942;</span><div class="rk-title"><b id="rk-title-text">Support ranking</b><small id="rk-sub">Resolved tickets, SLA met and Jira SLA</small></div><button class="rk-x" type="button" id="rk-close" aria-label="Close">&#10005;</button></div>'
+    +'<div class="rk-period"><button class="rk-btn icon" type="button" id="rk-prev" title="Previous four months" aria-label="Previous period">&#8249;</button><span class="rk-range" id="rk-range"></span><button class="rk-btn icon" type="button" id="rk-next" title="Next four months" aria-label="Next period">&#8250;</button><span style="flex:1"></span><button class="rk-btn" type="button" id="rk-now">This period</button><button class="rk-btn" type="button" id="rk-edit-btn" aria-pressed="false">&#9998; Edit months</button></div>'
+    +'<div class="rk-edit" id="rk-edit"><label>From <input type="month" id="rk-from"></label><label>To <input type="month" id="rk-to"></label><button class="rk-btn primary" type="button" id="rk-apply">Apply</button><span id="rk-edit-err" style="color:var(--danger);font-size:12px;font-weight:700"></span></div>'
+    +'<div id="rk-content" style="display:flex;flex-direction:column;min-height:0;flex:1"></div>'
+    +'</div>';
+  document.body.appendChild(bg);
+  bg.addEventListener('click',e=>{if(e.target===bg)closeRanking();});
+  bg.querySelector('#rk-close').addEventListener('click',closeRanking);
+  bg.querySelector('#rk-prev').addEventListener('click',()=>{rkShift(-1);loadRanking();});
+  bg.querySelector('#rk-next').addEventListener('click',()=>{rkShift(1);loadRanking();});
+  bg.querySelector('#rk-now').addEventListener('click',()=>{Object.assign(rankingState,rkPeriodOf(new Date()));loadRanking();});
+  bg.querySelector('#rk-edit-btn').addEventListener('click',e=>{
+    const ed=bg.querySelector('#rk-edit');const open=!ed.classList.contains('open');
+    ed.classList.toggle('open',open);e.currentTarget.setAttribute('aria-pressed',String(open));
+    if(open){bg.querySelector('#rk-from').value=rankingState.from;bg.querySelector('#rk-to').value=rankingState.to;bg.querySelector('#rk-edit-err').textContent='';bg.querySelector('#rk-from').focus();}
+  });
+  bg.querySelector('#rk-apply').addEventListener('click',()=>{
+    const f=bg.querySelector('#rk-from').value,t=bg.querySelector('#rk-to').value;
+    const err=bg.querySelector('#rk-edit-err');
+    if(!f||!t){err.textContent='Pick both months.';return;}
+    if(f>t){err.textContent='"From" has to be before "To".';return;}
+    err.textContent='';rankingState.from=f;rankingState.to=t;loadRanking();
+  });
+  bg.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();if(rankingState.agent){rankingState.agent=null;renderRanking();}else closeRanking();}});
+  return bg;
+}
+function openRanking(){
+  const bg=ensureRankingModal();
+  if(!rankingState.from)Object.assign(rankingState,rkPeriodOf(new Date()));
+  rankingState.agent=null;
+  bg.classList.add('open');
+  bg.querySelector('#rk-close').focus();
+  loadRanking();
+}
+function closeRanking(){document.getElementById('ranking-modal')?.classList.remove('open');}
+async function loadRanking(){
+  const bg=ensureRankingModal();
+  bg.querySelector('#rk-range').textContent=rkMonthLabel(rankingState.from)+' – '+rkMonthLabel(rankingState.to);
+  const seq=++rankingState.loading;
+  bg.querySelector('#rk-content').innerHTML='<div class="rk-empty">Counting…</div>';
+  try{
+    const res=await fetch('/api/ranking?'+rkQuery(),{credentials:'include'});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(rkErr(data.error||'HTTP '+res.status));
+    if(seq!==rankingState.loading)return;
+    rankingState.data=data;
+    if(rankingState.agent)await loadRankingAgent(rankingState.agent,seq);else renderRanking();
+  }catch(err){
+    if(seq!==rankingState.loading)return;
+    bg.querySelector('#rk-content').innerHTML='<div class="rk-empty">'+esc(err.message)+'</div>';
+  }
+}
+async function loadRankingAgent(agent,seq=++rankingState.loading){
+  rankingState.agent=agent;rankingState.filter='all';rankingState.tab='tickets';rankingState.detail=null;
+  const bg=ensureRankingModal();
+  bg.querySelector('#rk-content').innerHTML='<div class="rk-empty">Loading '+esc(agent)+'’s tickets…</div>';
+  try{
+    const res=await fetch('/api/ranking/'+encodeURIComponent(agent)+'?'+rkQuery(),{credentials:'include'});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(rkErr(data.error||'HTTP '+res.status));
+    if(seq!==rankingState.loading)return;
+    rankingState.detail=data;renderRanking();
+  }catch(err){
+    if(seq!==rankingState.loading)return;
+    bg.querySelector('#rk-content').innerHTML='<div class="rk-empty">'+esc(err.message)+'</div>';
+  }
+}
+function renderRanking(){
+  const bg=ensureRankingModal();
+  const box=bg.querySelector('#rk-content');
+  const data=rankingState.data;
+  if(!data){box.innerHTML='';return;}
+  const asOf=data.asOf?new Date(data.asOf).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+  bg.querySelector('#rk-sub').textContent='Resolved tickets, SLA met and Jira SLA'+(asOf?' · as of '+asOf:'');
+  if(rankingState.agent&&rankingState.detail){renderRankingAgent(box);return;}
+  const t=data.totals||{};
+  const agents=(data.agents||[]);
+  const max=Math.max(1,...agents.map(a=>a.resolved));
+  const medal=r=>r===1?'\u{1F947}':r===2?'\u{1F948}':r===3?'\u{1F949}':'';
+  box.innerHTML='<div class="rk-sum">'
+    +'<div><small>Resolved</small><b>'+(t.resolved||0)+'</b></div>'
+    +'<div><small>SLA met</small><b class="'+rkPctClass(t.slaPct)+'">'+rkPct(t.slaPct)+'</b></div>'
+    +'<div><small>Jira SLA met</small><b class="'+rkPctClass(t.jiraSlaPct)+'">'+(data.jira&&data.jira.connected?rkPct(t.jiraSlaPct):'-')+'</b></div>'
+    +'</div><div class="rk-body">'
+    +(agents.length?agents.map(a=>{
+      const m=medal(a.rank);
+      return '<button type="button" class="rk-row'+(a.rank&&a.rank<=3?' top'+a.rank:'')+'" data-rk-agent="'+esc(a.agent)+'" title="See the tickets '+esc(a.agent)+' resolved">'
+        +'<span class="rk-rank'+(m?' medal':'')+'">'+(m||(a.rank?'#'+a.rank:'-'))+'</span>'
+        +'<span class="rk-who"><span class="rk-av" style="background:'+agentColor(a.agent)+'">'+esc(a.agent)+'</span><span class="rk-name"><b>'+esc(a.agent)+'</b>'
+        +'<div class="rk-bar"><i style="width:'+Math.round(a.resolved/max*100)+'%"></i></div>'
+        +'<div class="rk-num"><strong>'+a.resolved+'</strong> resolved'+(a.medianResolveHours!==null?' · median '+a.medianResolveHours+'h':'')+'</div></span></span>'
+        +'<span class="rk-metric"><small>SLA met</small><b class="'+rkPctClass(a.slaPct)+'">'+rkPct(a.slaPct)+'</b><span>'+a.slaMet+' on time · '+a.slaLate+' late'+(a.noSla?' · '+a.noSla+' no SLA':'')+'</span></span>'
+        +'<span class="rk-metric rk-jira"><small>Jira SLA</small><b class="'+rkPctClass(a.jiraSlaPct)+'">'+rkPct(a.jiraSlaPct)+'</b><span>'+(data.jira&&data.jira.connected?(a.jiraSlaKnown?(a.jiraSlaKnown-a.jiraSlaBreached)+' of '+a.jiraSlaKnown+' met':a.jiraOpened?a.jiraOpened+' opened, no SLA':'none opened'):'Jira not connected')+'</span></span>'
+        +'</button>';
+    }).join(''):'<div class="rk-empty">No support agents on the roster.</div>')
+    +'</div>';
+  box.querySelectorAll('[data-rk-agent]').forEach(b=>b.addEventListener('click',()=>loadRankingAgent(b.dataset.rkAgent)));
+}
+function renderRankingAgent(box){
+  const d=rankingState.detail;
+  const row=(rankingState.data.agents||[]).find(a=>a.agent===d.agent)||{};
+  const counts={all:d.tickets.length,met:d.tickets.filter(x=>x.sla==='met').length,late:d.tickets.filter(x=>x.sla==='late').length,none:d.tickets.filter(x=>x.sla==='none').length};
+  const list=rankingState.tab==='jira'?(d.jira||[]):d.tickets.filter(x=>rankingState.filter==='all'||x.sla===rankingState.filter);
+  const fmt=iso=>iso?new Date(iso).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'-';
+  const chip=(k,label)=>'<button type="button" class="rk-btn" data-rk-filter="'+k+'" aria-pressed="'+(rankingState.tab==='tickets'&&rankingState.filter===k)+'">'+label+' '+counts[k]+'</button>';
+  let items='';
+  if(rankingState.tab==='jira'){
+    items=d.jira===null?'<div class="rk-empty">Jira is not connected.</div>':list.length?list.map(j=>{
+      const pill=j.sla==='breached'?'<span class="rk-pill late">SLA breached</span>':j.sla==='met'?'<span class="rk-pill met">SLA met</span>':j.sla?'<span class="rk-pill none">'+esc(j.sla)+'</span>':'<span class="rk-pill none">No SLA</span>';
+      return '<a class="rk-t" style="text-decoration:none;color:inherit" target="_blank" rel="noopener" href="'+esc(d.browseBaseUrl?d.browseBaseUrl.replace(/\/$/,'')+'/browse/'+j.key:'#')+'"><span class="no">'+esc(j.key)+'</span><span class="sub"><b>'+esc(j.summary||'')+'</b><span>'+esc(j.status||'')+' · opened '+fmt(j.createdAt)+(j.resolvedAt?' · resolved '+fmt(j.resolvedAt):'')+'</span></span>'+pill+'</a>';
+    }).join(''):'<div class="rk-empty">No Jira tickets opened by '+esc(d.agent)+' in these months.</div>';
+  }else{
+    items=list.length?list.map(x=>{
+      const pill=x.sla==='met'?'<span class="rk-pill met">Met'+(x.override?' (admin)':'')+'</span>':x.sla==='late'?'<span class="rk-pill late">Late '+x.overdueHours+'h</span>':'<span class="rk-pill none">No SLA'+(x.slaWhy?' · '+esc(x.slaWhy):'')+'</span>';
+      return '<div class="rk-t" role="button" tabindex="0" data-rk-open="'+esc(x.externalId||'')+'" data-rk-id="'+esc(String(x.id))+'" title="Open the ticket"><span class="no">'+esc(x.ticketNumber||'-')+'</span><span class="sub"><b>'+esc(x.subject)+'</b><span>'+esc([x.company,x.priority,x.category].filter(Boolean).join(' · '))+' · resolved '+fmt(x.resolvedAt)+(x.jiraKey?' · '+esc(x.jiraKey):'')+'</span></span>'+pill+'</div>';
+    }).join(''):'<div class="rk-empty">Nothing here.</div>';
+  }
+  box.innerHTML='<div class="rk-body">'
+    +'<div style="display:flex;align-items:center;gap:10px;margin-top:8px"><button type="button" class="rk-btn rk-back" id="rk-back">&#8592; Ranking</button><span class="rk-av" style="background:'+agentColor(d.agent)+'">'+esc(d.agent)+'</span><div style="flex:1;min-width:0"><b style="font-size:15px">'+esc(d.agent)+(row.rank?' · #'+row.rank:'')+'</b><div style="font-size:12px;color:var(--muted)">'+(row.resolved||0)+' resolved'+(d.credited?' ('+d.credited+' from before the board)':'')+' · SLA met <b class="'+rkPctClass(row.slaPct)+'">'+rkPct(row.slaPct)+'</b> · Jira SLA <b class="'+rkPctClass(row.jiraSlaPct)+'">'+rkPct(row.jiraSlaPct)+'</b></div></div></div>'
+    +'<div class="rk-chips">'+chip('all','All')+chip('met','Met')+chip('late','Late')+chip('none','No SLA')
+    +'<span style="flex:1"></span><button type="button" class="rk-btn" id="rk-tab-jira" aria-pressed="'+(rankingState.tab==='jira')+'">Jira tickets '+(d.jira?d.jira.length:0)+'</button></div>'
+    +items+'</div>';
+  box.querySelector('#rk-back').addEventListener('click',()=>{rankingState.agent=null;rankingState.detail=null;renderRanking();});
+  box.querySelectorAll('[data-rk-filter]').forEach(b=>b.addEventListener('click',()=>{rankingState.tab='tickets';rankingState.filter=b.dataset.rkFilter;renderRanking();}));
+  box.querySelector('#rk-tab-jira').addEventListener('click',()=>{rankingState.tab=rankingState.tab==='jira'?'tickets':'jira';renderRanking();});
+  const open=el=>{
+    const ticket=allTickets.find(t=>String(t.id)===el.dataset.rkOpen);
+    if(ticket){closeRanking();openEmailModal(ticket);}
+    else window.open('/audit/tickets?ticket='+encodeURIComponent(el.dataset.rkId),'_blank','noopener');
+  };
+  box.querySelectorAll('[data-rk-open]').forEach(el=>{el.addEventListener('click',()=>open(el));el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(el);}});});
+}
+/* ---------------------------------------------------------------------------
+   Team chat (sidebar "Team chat"). One team room plus direct messages. The
+   server keeps the messages and knows who is online (a board open), pushes
+   new ones over the live connection, and sends a Teams message to anyone
+   tagged (or written to directly) who has no board open.
+   --------------------------------------------------------------------------- */
+const chat={me:null,roster:[],byCode:new Map(),messages:[],reads:{},online:new Set(),conv:'team',open:false,loaded:false,loading:null,teams:false,sending:false,mention:null};
+const CHAT_GROUP_MS=5*60*1000;
+function chatConvFor(code){return code==='team'?'team':'dm:'+[chat.me,String(code).toUpperCase()].sort().join('|');}
+function chatPeerOf(conv){if(conv==='team')return null;const p=String(conv).slice(3).split('|');return p.find(c=>c!==chat.me)||p[0];}
+function chatPerson(code){return chat.byCode.get(code)||{code,name:code,avatarUrl:null};}
+function chatIsMine(m){return m.from===chat.me;}
+function chatUnread(conv){const seen=Number(chat.reads[conv]||0);let n=0;for(const m of chat.messages){if(m.conv===conv&&!chatIsMine(m)&&m.at>seen)n++;}return n;}
+function chatTotalUnread(){
+  // Team messages count only when they tag you; direct ones always count.
+  const seen=chat.reads;let n=0;
+  for(const m of chat.messages){
+    if(chatIsMine(m)||m.at<=Number(seen[m.conv]||0))continue;
+    if(m.conv!=='team'||(m.mentions||[]).includes(chat.me))n++;
+  }
+  return n;
+}
+function chatAvatarHtml(code,size=30){
+  const p=chatPerson(code);
+  const style=`--av-c:${typeof agentColor==='function'?agentColor(code):'#7c5cff'};width:${size}px;height:${size}px`;
+  return p.avatarUrl
+    ?`<span class="chat-av" style="${style}"><img src="${esc(p.avatarUrl)}" alt="" loading="lazy"></span>`
+    :`<span class="chat-av" style="${style}">${esc(String(code).slice(0,3))}</span>`;
+}
+function chatFormatText(text){
+  let html=esc(text);
+  html=html.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g,u=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+  html=html.replace(/(^|[^A-Za-z0-9_&])@([A-Za-z][A-Za-z0-9_.-]{1,30})/g,(all,pre,name)=>{
+    const code=name.toUpperCase();
+    if(!chat.byCode.has(code))return all;
+    return `${pre}<span class="chat-at${code===chat.me?' me':''}">@${esc(code)}</span>`;
+  });
+  return html.replace(/\n/g,'<br>');
+}
+function chatTime(ms){return new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}
+function chatDay(ms){
+  const d=new Date(ms),t=new Date();const y=new Date(t);y.setDate(t.getDate()-1);
+  if(d.toDateString()===t.toDateString())return 'Today';
+  if(d.toDateString()===y.toDateString())return 'Yesterday';
+  return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'});
+}
+
+function ensureChatDock(){
+  let dock=document.getElementById('chat-dock');
+  if(dock)return dock;
+  dock=document.createElement('section');
+  dock.id='chat-dock';dock.className='chat-dock';dock.setAttribute('aria-label','Team chat');dock.hidden=true;
+  dock.innerHTML=`
+    <aside class="chat-side">
+      <div class="chat-side-head"><strong>Chat</strong><span class="chat-side-sub" id="chat-online-line"></span></div>
+      <input class="chat-search" id="chat-search" type="search" placeholder="Find someone" autocomplete="off">
+      <div class="chat-convs" id="chat-convs" role="list"></div>
+    </aside>
+    <div class="chat-main">
+      <header class="chat-head">
+        <div class="chat-head-who" id="chat-head-who"></div>
+        <button class="chat-x" type="button" id="chat-close" title="Close chat" aria-label="Close chat"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="chat-thread" id="chat-thread" aria-live="polite"></div>
+      <div class="chat-compose">
+        <div class="chat-mention-pop" id="chat-mention-pop" hidden></div>
+        <div class="chat-hint" id="chat-hint"></div>
+        <div class="chat-compose-row">
+          <textarea id="chat-input" rows="1" maxlength="2000" placeholder="Message the team - type @ to tag someone"></textarea>
+          <button class="chat-send" type="button" id="chat-send" title="Send (Enter)" aria-label="Send"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(dock);
+  dock.querySelector('#chat-close').addEventListener('click',()=>setChatOpen(false));
+  dock.querySelector('#chat-search').addEventListener('input',renderChatConvs);
+  dock.querySelector('#chat-convs').addEventListener('click',e=>{
+    const row=e.target.closest('[data-chat-conv]');if(!row)return;
+    openChatConv(row.dataset.chatConv);
+  });
+  const input=dock.querySelector('#chat-input');
+  input.addEventListener('input',()=>{chatAutosize(input);chatUpdateMentionPop();chatUpdateHint();});
+  input.addEventListener('keydown',chatInputKeydown);
+  input.addEventListener('blur',()=>setTimeout(()=>chatHideMentionPop(),150));
+  dock.querySelector('#chat-send').addEventListener('click',chatSend);
+  dock.querySelector('#chat-mention-pop').addEventListener('mousedown',e=>{
+    const opt=e.target.closest('[data-pick]');if(!opt)return;e.preventDefault();chatPickMention(opt.dataset.pick);
+  });
+  dock.addEventListener('keydown',e=>{if(e.key==='Escape'&&!chat.mention){e.stopPropagation();setChatOpen(false);}});
+  return dock;
+}
+function chatAutosize(el){el.style.height='auto';el.style.height=Math.min(140,el.scrollHeight)+'px';}
+
+function setChatOpen(open,conv){
+  const dock=ensureChatDock();
+  chat.open=!!open;
+  if(conv)chat.conv=conv;
+  if(chat.open){
+    chatPlaceDock();
+    dock.hidden=false;
+    requestAnimationFrame(()=>dock.classList.add('open'));
+    chatLoad().then(()=>{renderChat();chatMarkRead();dock.querySelector('#chat-input')?.focus();});
+  }else{
+    dock.classList.remove('open');
+    setTimeout(()=>{if(!chat.open)dock.hidden=true;},180);
+  }
+  document.getElementById('chat-open-btn')?.classList.toggle('active',chat.open);
+}
+function chatPlaceDock(){
+  const side=document.getElementById('crm-sidebar');
+  const right=side?Math.round(side.getBoundingClientRect().right):0;
+  document.getElementById('chat-dock')?.style.setProperty('--chat-left',(right>0&&right<window.innerWidth/2?right+12:16)+'px');
+}
+document.getElementById('crm-sidebar')?.addEventListener('transitionend',e=>{if(e.propertyName==='width'&&chat.open)chatPlaceDock();});
+window.addEventListener('resize',()=>{if(chat.open)chatPlaceDock();},{passive:true});
+function openChatConv(conv){
+  chat.conv=conv;
+  renderChat();
+  chatMarkRead();
+  document.getElementById('chat-input')?.focus();
+}
+
+async function chatLoad(force=false){
+  if(chat.loading)return chat.loading;
+  if(chat.loaded&&!force)return;
+  chat.loading=(async()=>{
+    try{
+      const res=await fetch('/api/chat',{credentials:'include'});
+      if(!res.ok)return;
+      const d=await res.json();
+      chat.me=d.me;chat.teams=!!d.teamsConfigured;
+      chat.roster=Array.isArray(d.roster)?d.roster:[];
+      chat.byCode=new Map(chat.roster.map(u=>[u.code,u]));
+      chat.online=new Set(chat.roster.filter(u=>u.online).map(u=>u.code));
+      chat.messages=Array.isArray(d.messages)?d.messages:[];
+      chat.reads=d.reads&&typeof d.reads==='object'?d.reads:{};
+      chat.loaded=true;
+      renderChatBadge();
+      if(chat.open)renderChat();
+    }catch(_){}finally{chat.loading=null;}
+  })();
+  return chat.loading;
+}
+
+function renderChatBadge(){
+  const n=chatTotalUnread();
+  const b=document.getElementById('chat-unread');
+  if(b){b.textContent=n>99?'99+':String(n);b.style.display=n?'':'none';}
+  const on=document.getElementById('chat-online-count');
+  if(on){const others=[...chat.online].filter(c=>c!==chat.me).length;on.textContent=others?String(others):'';on.hidden=!others;on.title=others?`${others} online`:'';}
+}
+function renderChat(){
+  if(!chat.loaded)return;
+  renderChatConvs();renderChatHead();renderChatThread();chatUpdateHint();renderChatBadge();
+}
+function chatLastIn(conv){for(let i=chat.messages.length-1;i>=0;i--){if(chat.messages[i].conv===conv)return chat.messages[i];}return null;}
+function renderChatConvs(){
+  const host=document.getElementById('chat-convs');if(!host)return;
+  const q=String(document.getElementById('chat-search')?.value||'').trim().toLowerCase();
+  const people=chat.roster.filter(u=>u.code!==chat.me&&(!q||u.code.toLowerCase().includes(q)||u.name.toLowerCase().includes(q)));
+  people.sort((a,b)=>{
+    const la=chatLastIn(chatConvFor(a.code))?.at||0,lb=chatLastIn(chatConvFor(b.code))?.at||0;
+    const oa=chat.online.has(a.code)?1:0,ob=chat.online.has(b.code)?1:0;
+    return (lb>0)-(la>0)||lb-la||ob-oa||a.name.localeCompare(b.name);
+  });
+  const row=(conv,avatar,title,sub,online)=>{
+    const unread=chatUnread(conv);
+    return `<button type="button" role="listitem" class="chat-conv${chat.conv===conv?' active':''}${unread?' unread':''}" data-chat-conv="${esc(conv)}">
+      <span class="chat-conv-av">${avatar}${online===undefined?'':`<i class="chat-dot${online?' on':''}"></i>`}</span>
+      <span class="chat-conv-text"><span class="chat-conv-title">${esc(title)}</span><span class="chat-conv-sub">${esc(sub)}</span></span>
+      ${unread?`<span class="chat-conv-n">${unread>99?'99+':unread}</span>`:''}
+    </button>`;
+  };
+  const teamLast=chatLastIn('team');
+  const teamRow=q?'':row('team','<span class="chat-av chat-av-team">#</span>','Team',teamLast?`${teamLast.from}: ${teamLast.text}`:'Everyone on the board');
+  host.innerHTML=teamRow+(people.length?`<div class="chat-convs-label">People</div>`:'')+people.map(u=>{
+    const conv=chatConvFor(u.code);const last=chatLastIn(conv);
+    const sub=last?(chatIsMine(last)?'You: ':'')+last.text:(chat.online.has(u.code)?'Online':'Offline');
+    return row(conv,chatAvatarHtml(u.code,30),`${u.name} · ${u.code}`,sub,chat.online.has(u.code));
+  }).join('');
+  const others=[...chat.online].filter(c=>c!==chat.me).length;
+  const line=document.getElementById('chat-online-line');if(line)line.textContent=others?`${others} online`:'Nobody else online';
+}
+function renderChatHead(){
+  const host=document.getElementById('chat-head-who');if(!host)return;
+  if(chat.conv==='team'){
+    const n=[...chat.online].length;
+    host.innerHTML=`<span class="chat-av chat-av-team">#</span><span><strong>Team</strong><small>${n} online · tag someone with @ to notify them</small></span>`;
+  }else{
+    const code=chatPeerOf(chat.conv);const p=chatPerson(code);const on=chat.online.has(code);
+    host.innerHTML=`${chatAvatarHtml(code,32)}<span><strong>${esc(p.name)}</strong><small><i class="chat-dot${on?' on':''}"></i>${on?'Online - has the board open':(chat.teams?'Offline - gets a Teams message':'Offline - sees it when they open the board')}</small></span>`;
+  }
+}
+function renderChatThread(){
+  const host=document.getElementById('chat-thread');if(!host)return;
+  const list=chat.messages.filter(m=>m.conv===chat.conv).slice(-300);
+  const atBottom=host.scrollHeight-host.scrollTop-host.clientHeight<60;
+  if(!list.length){
+    host.innerHTML=`<div class="chat-empty">${chat.conv==='team'?'No messages yet. Say hello to the team.':`No messages with ${esc(chatPerson(chatPeerOf(chat.conv)).name)} yet.`}</div>`;
+    return;
+  }
+  let html='',prev=null,day='';
+  for(const m of list){
+    const d=chatDay(m.at);
+    if(d!==day){html+=`<div class="chat-day"><span>${esc(d)}</span></div>`;day=d;prev=null;}
+    const grouped=prev&&prev.from===m.from&&m.at-prev.at<CHAT_GROUP_MS;
+    const mine=chatIsMine(m);
+    const tagged=!mine&&(m.mentions||[]).includes(chat.me);
+    html+=`<div class="chat-msg${mine?' mine':''}${grouped?' grouped':''}${tagged?' tagged':''}" data-id="${esc(m.id)}">
+      ${mine||grouped?'<span class="chat-msg-gap"></span>':chatAvatarHtml(m.from,28)}
+      <div class="chat-msg-body">
+        ${grouped?'':`<div class="chat-msg-meta">${mine?'':`<strong>${esc(chatPerson(m.from).name)}</strong>`}<span>${chatTime(m.at)}</span></div>`}
+        <div class="chat-bubble" title="${esc(new Date(m.at).toLocaleString('en-GB'))}">${chatFormatText(m.text)}</div>
+      </div>
+    </div>`;
+    prev=m;
+  }
+  host.innerHTML=html;
+  if(atBottom||host.dataset.conv!==chat.conv)host.scrollTop=host.scrollHeight;
+  host.dataset.conv=chat.conv;
+}
+function chatUpdateHint(){
+  const hint=document.getElementById('chat-hint');const input=document.getElementById('chat-input');if(!hint||!input)return;
+  const tagged=[...new Set((input.value.match(/(^|[^A-Za-z0-9_])@([A-Za-z][A-Za-z0-9_.-]{1,30})/g)||[]).map(t=>t.replace(/^[^@]*@/,'').toUpperCase()))].filter(c=>chat.byCode.has(c)&&c!==chat.me);
+  const offline=tagged.filter(c=>!chat.online.has(c));
+  if(!offline.length){hint.textContent='';hint.hidden=true;return;}
+  hint.hidden=false;
+  hint.textContent=chat.teams
+    ?`${offline.join(', ')} ${offline.length===1?'is':'are'} offline and will get a Teams message.`
+    :`${offline.join(', ')} ${offline.length===1?'is':'are'} offline - they will see it when they open the board.`;
+}
+
+// @ autocomplete
+function chatMentionQuery(input){
+  const upto=input.value.slice(0,input.selectionStart);
+  const m=/(^|[^A-Za-z0-9_])@([A-Za-z0-9_.-]{0,20})$/.exec(upto);
+  return m?{q:m[2].toLowerCase(),start:upto.length-m[2].length-1}:null;
+}
+function chatUpdateMentionPop(){
+  const input=document.getElementById('chat-input');const pop=document.getElementById('chat-mention-pop');if(!input||!pop)return;
+  const mq=chatMentionQuery(input);
+  if(!mq){chatHideMentionPop();return;}
+  const list=chat.roster.filter(u=>u.code!==chat.me&&(u.code.toLowerCase().startsWith(mq.q)||u.name.toLowerCase().includes(mq.q)))
+    .sort((a,b)=>(chat.online.has(b.code)-chat.online.has(a.code))||a.code.localeCompare(b.code)).slice(0,7);
+  if(!list.length){chatHideMentionPop();return;}
+  chat.mention={...mq,list,index:Math.min(chat.mention?.index||0,list.length-1)};
+  pop.innerHTML=list.map((u,i)=>`<div class="chat-pick${i===chat.mention.index?' sel':''}" data-pick="${esc(u.code)}">${chatAvatarHtml(u.code,22)}<span><strong>${esc(u.code)}</strong> ${esc(u.name)}</span><i class="chat-dot${chat.online.has(u.code)?' on':''}"></i></div>`).join('');
+  pop.hidden=false;
+}
+function chatHideMentionPop(){const pop=document.getElementById('chat-mention-pop');if(pop)pop.hidden=true;chat.mention=null;}
+function chatPickMention(code){
+  const input=document.getElementById('chat-input');const mq=chat.mention||chatMentionQuery(input);if(!input||!mq)return;
+  const before=input.value.slice(0,mq.start),after=input.value.slice(input.selectionStart);
+  input.value=`${before}@${code} ${after}`;
+  const pos=before.length+code.length+2;input.setSelectionRange(pos,pos);
+  chatHideMentionPop();chatAutosize(input);chatUpdateHint();input.focus();
+}
+function chatInputKeydown(e){
+  if(chat.mention){
+    const n=chat.mention.list.length;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();chat.mention.index=(chat.mention.index+(e.key==='ArrowDown'?1:n-1))%n;chatUpdateMentionPop();return;}
+    if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();chatPickMention(chat.mention.list[chat.mention.index].code);return;}
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();chatHideMentionPop();return;}
+  }
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();chatSend();}
+}
+
+async function chatSend(){
+  const input=document.getElementById('chat-input');if(!input||chat.sending)return;
+  const text=input.value.trim();if(!text)return;
+  chat.sending=true;
+  const body=chat.conv==='team'?{conv:'team',text}:{conv:chat.conv,to:chatPeerOf(chat.conv),text};
+  try{
+    const res=await fetch('/api/chat/messages',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const out=await res.json().catch(()=>null);
+    if(!res.ok){showToast(out?.error==='slow_down'?'Slow down a little - too many messages at once':'Message not sent - try again','warn');return;}
+    input.value='';chatAutosize(input);chatUpdateHint();
+    if(out?.message)chatAddMessage(out.message);
+    if(out?.teamsSent?.length)showToast(`Sent - ${out.teamsSent.join(', ')} will get a Teams message`,'ok');
+  }catch(_){showToast('Message not sent - check your connection','warn');}
+  finally{chat.sending=false;input.focus();}
+}
+function chatAddMessage(m){
+  if(!m||!m.id||chat.messages.some(x=>x.id===m.id))return false;
+  chat.messages.push(m);
+  if(chat.messages.length>1500)chat.messages=chat.messages.slice(-1200);
+  if(chatIsMine(m))chat.reads[m.conv]=Math.max(Number(chat.reads[m.conv]||0),m.at);
+  return true;
+}
+let chatReadTimer=null;
+function chatMarkRead(){
+  if(!chat.open||document.visibilityState!=='visible')return;
+  const conv=chat.conv;const last=chatLastIn(conv);
+  if(!last||Number(chat.reads[conv]||0)>=last.at)return;
+  chat.reads[conv]=last.at;renderChatBadge();renderChatConvs();
+  clearTimeout(chatReadTimer);
+  chatReadTimer=setTimeout(()=>{fetch('/api/chat/read',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({conv,at:last.at})}).catch(()=>{});},400);
+}
+function chatOnLiveMessage(m){
+  if(!chat.loaded){chatLoad(true);return;}
+  if(!chatAddMessage(m))return;
+  const viewing=chat.open&&chat.conv===m.conv&&document.visibilityState==='visible';
+  if(chat.open)renderChat();else renderChatBadge();
+  if(viewing){chatMarkRead();return;}
+  if(chatIsMine(m))return;
+  const forMe=m.conv!=='team'||(m.mentions||[]).includes(chat.me);
+  if(!forMe)return;
+  const who=chatPerson(m.from).name;
+  const what=m.conv==='team'?`${who} tagged you in Team chat`:`${who} sent you a message`;
+  showToast(`${what}: ${String(m.text).slice(0,80)}${String(m.text).length>80?'…':''}`,'ok');
+  if(document.visibilityState!=='visible'&&typeof showBrowserNotification==='function')showBrowserNotification(what,String(m.text).slice(0,140));
+}
+function chatOnPresence(d){
+  chat.online=new Set(Array.isArray(d?.online)?d.online:[]);
+  renderChatBadge();
+  if(chat.open){renderChatConvs();renderChatHead();chatUpdateHint();}
+}
+document.getElementById('chat-open-btn')?.addEventListener('click',()=>setChatOpen(!chat.open));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chatMarkRead();});
+// A Teams ping links to /?chat=team or /?chat=SFA: open that conversation.
+let chatDeepLinkDone=false;
+function chatInitAfterLogin(){
+  chatLoad(true).then(()=>{
+    if(chatDeepLinkDone)return;chatDeepLinkDone=true;
+    const want=new URLSearchParams(location.search).get('chat');
+    if(!want||!chat.me)return;
+    const code=String(want).toUpperCase();
+    setChatOpen(true,want==='team'||!chat.byCode.has(code)?'team':chatConvFor(code));
+  });
+}
+document.getElementById('ranking-btn')?.addEventListener('click',openRanking);
 document.getElementById('mentions-btn').addEventListener('click',()=>{requestNotificationPermission();renderMentions();document.getElementById('mentions-modal').classList.add('open');});
 document.getElementById('mark-all-read').addEventListener('click',()=>{readAllJiraAlertsForUser(currentUser());saveReads();renderMentions();updateMentionsBadge();renderBoard();});
 // Notes from Jira get their own look (see #alerts-style) wherever a thread is drawn.
@@ -24854,13 +26052,16 @@ const crmSidebarToggle=document.getElementById('crm-sidebar-toggle');
 function setCrmSidebarCollapsed(collapsed){
   crmSidebar?.classList.toggle('collapsed', collapsed);
   if(crmSidebarToggle){
-    crmSidebarToggle.textContent=collapsed?'›':'‹';
+    crmSidebarToggle.setAttribute('aria-expanded', collapsed?'false':'true');
     crmSidebarToggle.title=collapsed?'Open sidebar':'Collapse sidebar';
     crmSidebarToggle.setAttribute('aria-label', collapsed?'Open sidebar':'Collapse sidebar');
   }
   try{localStorage.setItem('crmSidebarCollapsed', collapsed?'1':'0');}catch(_){}
 }
+// No slide animation for the state the page opens in, only for clicks.
+crmSidebar?.classList.add('no-anim');
 try{setCrmSidebarCollapsed(localStorage.getItem('crmSidebarCollapsed')==='1');}catch(_){}
+requestAnimationFrame(()=>requestAnimationFrame(()=>crmSidebar?.classList.remove('no-anim')));
 crmSidebarToggle?.addEventListener('click',e=>{e.stopPropagation();setCrmSidebarCollapsed(!crmSidebar?.classList.contains('collapsed'));});
 document.getElementById('logout-btn').addEventListener('click',async()=>{
   try{await fetch('/auth/logout',{method:'POST',credentials:'include'});}catch(_){}
@@ -25008,11 +26209,22 @@ function queueReopenRequest(ticket,emailObj,subtype){
   };
   return true;
 }
+/* Who is asked. A support agent only sees re-open requests on tickets
+   assigned to them: ZIO is not asked about a ticket JBA resolved. Admins and
+   CS keep seeing every request on a ticket they can see. */
+function reopenRequestIsForMe(r){
+  if(currentUserRole()==='support'){
+    if(!r.ticket)return false;
+    const me=agentIdentityCode(currentUser());
+    return !!me&&agentIdentityCode(ticketAssignee[r.ticket.id])===me;
+  }
+  return !r.ticket||ticketVisibleToCurrentUser(r.ticket);
+}
 function pendingReopenRequests(){
   return Object.entries(ticketReopenRequests)
     .filter(([,r])=>r&&r.status==='pending'&&r.email)
     .map(([key,r])=>({key,...r,ticket:allTickets.find(t=>String(t.id)===String(r.ticketId))||null}))
-    .filter(r=>!r.ticket||ticketVisibleToCurrentUser(r.ticket))
+    .filter(reopenRequestIsForMe)
     .sort((a,b)=>a.at-b.at);
 }
 async function decideReopenRequest(key,decision){
@@ -25079,7 +26291,7 @@ function decidedReopenRequests(){
   return Object.entries(ticketReopenRequests)
     .filter(([,r])=>r&&r.status&&r.status!=='pending')
     .map(([key,r])=>({key,...r,ticket:allTickets.find(t=>String(t.id)===String(r.ticketId))||null}))
-    .filter(r=>!r.ticket||ticketVisibleToCurrentUser(r.ticket))
+    .filter(reopenRequestIsForMe)
     .sort((a,b)=>Number(b.decidedAt||b.at||0)-Number(a.decidedAt||a.at||0));
 }
 // Waiting re-open requests whose pop-up this person has closed: they count on

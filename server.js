@@ -2554,10 +2554,86 @@ function mergeInkyState(currentState, nextState, actor, now = Date.now()) {
   nextState.noteKudos = kudos;
   nextState.agentFocus = focus;
 }
+/* Assignment loop breaker. When a ticket changes agent more than
+   ASSIGN_FLAP_LIMIT times in ASSIGN_FLAP_WINDOW_MS, saves stop being able to
+   move it unless the change is a person's own choice made on that board; the
+   hold lasts until the window is quiet again. Kept in memory: a restart only
+   forgets a few minutes of history. */
+const ASSIGN_FLAP_LIMIT = 4;
+const ASSIGN_FLAP_WINDOW_MS = 3 * 60 * 1000;
+const assignFlips = new Map();
+function recentAssignFlips(ticketId, now = Date.now()) {
+  const list = (assignFlips.get(String(ticketId)) || []).filter(at => at > now - ASSIGN_FLAP_WINDOW_MS);
+  if (list.length) assignFlips.set(String(ticketId), list); else assignFlips.delete(String(ticketId));
+  return list;
+}
+function assignmentFlapping(ticketId, now = Date.now()) {
+  return recentAssignFlips(ticketId, now).length >= ASSIGN_FLAP_LIMIT;
+}
+function noteAssignmentFlip(ticketId, now = Date.now()) {
+  const list = recentAssignFlips(ticketId, now);
+  list.push(now);
+  assignFlips.set(String(ticketId), list.slice(-20));
+}
+// A person picking an agent on their own board, as opposed to a board
+// re-sending a value it heard from live sync, the database or a rule.
+function isRelayedAssignSource(source) {
+  return /^(liveSync|liveAuto|reconciled|relay)\//i.test(String(source || ''));
+}
+function isDeliberateAssignment(meta) {
+  return !!(meta && meta.by && !isRelayedAssignSource(meta.source));
+}
+
+/* Whether a board's record of who assigned a ticket (ticketAssigneeBy)
+   describes this very assignment: stamped with the assignment's clock and,
+   when the board says which agent it was about (to), about this agent. A
+   record that fails either is left over from another change, and naming its
+   person is how a ticket bouncing between two agents was "done by" one
+   person who touched neither change. Records from before 'to' existed are
+   judged on the clock alone. */
+function assignMetaMatches(meta, agent, touchedAt) {
+  if (!meta || !(Number(meta.at || 0) > 0) || Number(meta.at) !== Number(touchedAt || 0)) return false;
+  if (meta.to === undefined) return true;
+  return String(meta.to || '').trim().toUpperCase() === String(agent || '').trim().toUpperCase();
+}
+
+/* Who the assignment history names for a database write of the assignee:
+   the person who made this assignment, wherever they made it. When the save
+   came from another board passing the change along (live sync), the source
+   says so (relay/<login>/...) but the person is still named. Only a record
+   that does not match the assignment leaves the actor empty. */
+function assignAuditMeta(meta, state, externalId, username) {
+  const touched = Number(asPlainMap(state?.ticketAssigneeTouchedAt)[externalId] || 0);
+  const agent = asPlainMap(state?.ticketAssignee)[externalId];
+  const login = String(username || '').trim().toLowerCase() || '?';
+  // assigneeTouchedAt: when the assignment was made on the board. The audit
+  // row's own createdAt is when this save wrote it, always later, and used as
+  // a clock it let the database's copy outrank a newer assignment.
+  const clock = touched > 0 ? { assigneeTouchedAt: touched } : {};
+  if (!assignMetaMatches(meta, agent, touched)) return { actor: null, source: `relay/${login}`, ...clock };
+  const actor = meta.by ? String(meta.by).trim().toUpperCase() : null;
+  if (isRelayedAssignSource(meta.source)) {
+    const via = String(meta.source).split('/')[0];
+    return { actor, source: `relay/${login}/${via}`, ...clock };
+  }
+  return { actor, source: meta.source || null, ...clock };
+}
+
+function takenAlertKey(ticketId, from, to, at) {
+  const day = Math.floor(Number(at || 0) / 86400000);
+  return `${String(ticketId)}:${String(from || '').toUpperCase()}>${String(to || '').toUpperCase()}:${day}`;
+}
+
 function recordTakenAlerts(currentState, finalState, actor, now = Date.now()) {
+  // One alert per ticket, per direction (from -> to), per day. A ticket that
+  // flips between two agents on every save used to file a new alert each
+  // time, and one agent got the same alert 99+ times. Older entries filed
+  // under the old per-save keys collapse into the same key here.
   const out = {};
-  for (const [key, entry] of Object.entries(asPlainMap(currentState.ticketTakenAlerts))) {
-    if (entry && Number(entry.at) > now - TAKEN_ALERT_KEEP_MS) out[key] = entry;
+  for (const entry of Object.values(asPlainMap(currentState.ticketTakenAlerts))) {
+    if (!entry || !(Number(entry.at) > now - TAKEN_ALERT_KEEP_MS)) continue;
+    const key = takenAlertKey(entry.ticketId, entry.from, entry.to, entry.at);
+    if (!out[key] || Number(out[key].at) < Number(entry.at)) out[key] = entry;
   }
   const before = asPlainMap(currentState.ticketAssignee);
   const after = asPlainMap(finalState.ticketAssignee);
@@ -2566,8 +2642,11 @@ function recordTakenAlerts(currentState, finalState, actor, now = Date.now()) {
     const from = String(before[id] || '').trim().toUpperCase();
     const to = String(raw || '').trim().toUpperCase();
     if (!from || !to || from === to) continue;
-    const actorCode = String(by[id]?.by || actor?.username || '').trim().toUpperCase() || null;
-    out[`${id}@${now}`] = { ticketId: String(id), from, to, by: actorCode, at: now };
+    // The person who made this reassignment, not whoever's board saved it.
+    const meta = by[id];
+    const touched = asPlainMap(finalState.ticketAssigneeTouchedAt)[id];
+    const actorCode = assignMetaMatches(meta, to, touched) && meta.by ? String(meta.by).trim().toUpperCase() : null;
+    out[takenAlertKey(id, from, to, now)] = { ticketId: String(id), from, to, by: actorCode, at: now };
   }
   return out;
 }
@@ -3025,12 +3104,17 @@ async function safeWriteState(state, actor = null) {
   const incomingCsOwner = { ...asMap(nextState.ticketCSOwner) };
   const incomingCsOverride = { ...asMap(nextState.manualCSOverride) };
   const incomingCsTouched = { ...asMap(nextState.ticketCSTouchedAt) };
-  const assignFields = ['ticketAssignee', 'ticketCSOwner', 'ticketAssignmentMode', 'manualSupportOverride'];
+  // ticketAssigneeBy rides the same clock: it says who made the assignment it
+  // sits next to, so it must never be taken from a save whose assignment lost.
+  const assignFields = ['ticketAssignee', 'ticketCSOwner', 'ticketAssignmentMode', 'manualSupportOverride', 'ticketAssigneeBy'];
   const mergedAssign = {};
   assignFields.forEach((field) => {
     mergedAssign[field] = { ...((currentState[field] && typeof currentState[field] === 'object') ? currentState[field] : {}) };
   });
   const mergedAssignTouched = { ...currentAssignTouched };
+  // Tickets whose stored agent this save tried and failed to replace: the
+  // saving board is told (its own live echo is ignored), and so is every other.
+  const assignHeld = {};
   const assignIds = new Set([
     ...Object.keys(currentAssignTouched),
     ...Object.keys(incomingAssignTouched),
@@ -3041,8 +3125,35 @@ async function safeWriteState(state, actor = null) {
     const inTs = Number(incomingAssignTouched[ticketId] || 0);
     // Untimestamped incoming data (an older client build, or a tab that never
     // touched this ticket) must not beat a stamped local assignment.
+    const curAgent = String(asMap(currentState.ticketAssignee)[ticketId] || '').trim().toUpperCase();
+    const inAgent = Object.prototype.hasOwnProperty.call(asMap(nextState.ticketAssignee), ticketId)
+      ? String(asMap(nextState.ticketAssignee)[ticketId] || '').trim().toUpperCase()
+      : curAgent;
     if (inTs === 0 && curTs > 0) return;
-    if (inTs < curTs) return;
+    if (inTs < curTs) {
+      // An older copy: refused, and the board that sent it is told what is
+      // stored, instead of showing (and re-sending) its stale agent.
+      if (inAgent !== curAgent && inTs > 0) assignHeld[ticketId] = { agent: curAgent, at: curTs };
+      return;
+    }
+    if (inAgent !== curAgent) {
+      // A tie keeps what is stored. Two boards holding different agents on the
+      // same clock used to overwrite each other on every save, for ever: the
+      // "ticket bouncing between JBA and MEZ every few seconds" loop.
+      if (inTs === curTs) { assignHeld[ticketId] = { agent: curAgent, at: curTs }; return; }
+      // And a ticket that is already bouncing is held where it is, unless a
+      // person deliberately picks an agent (see assignmentFlapping).
+      const inMeta = asMap(nextState.ticketAssigneeBy)[ticketId];
+      if (assignmentFlapping(ticketId) && !isDeliberateAssignment(inMeta)) {
+        console.warn(`[assign] held ${ticketId} at ${curAgent || "(none)"}: refused ${inAgent || "(none)"} from a relayed save (flapping)`);
+        // The stored agent takes the refused save's clock, so that board's copy
+        // (and any other stale one) loses from now on instead of trying again.
+        mergedAssignTouched[ticketId] = inTs;
+        assignHeld[ticketId] = { agent: curAgent, at: inTs };
+        return;
+      }
+      noteAssignmentFlip(ticketId);
+    }
     assignFields.forEach((field) => {
       const incoming = (nextState[field] && typeof nextState[field] === 'object') ? nextState[field] : {};
       if (Object.prototype.hasOwnProperty.call(incoming, ticketId)) mergedAssign[field][ticketId] = incoming[ticketId];
@@ -3239,7 +3350,7 @@ async function safeWriteState(state, actor = null) {
     backupCreated = true;
   }
 
-  return { saved: true, partial: isStale, backupCreated, refused: refusedChanges, state: finalState };
+  return { saved: true, partial: isStale, backupCreated, refused: refusedChanges, assignHeld, state: finalState };
 }
 /* When each ticket's status and support assignee last actually changed in the
    database, from the audit events every writer records. Not Ticket.updatedAt:
@@ -3263,6 +3374,19 @@ async function loadTicketFieldClocks() {
       const at = new Date(row._max?.createdAt || 0).getTime() || 0;
       const target = row.eventType === 'ticket_status_changed' ? lastStatusChangeAt : lastAssignChangeAt;
       if (at > (target.get(row.ticketId) || 0)) target.set(row.ticketId, at);
+    });
+    // The latest assignment event per ticket, read for the board clock it
+    // carries (assigneeTouchedAt): that, not when the event was written, is
+    // when the assignment was made. Older events without it keep createdAt.
+    // One indexed pass in SQL (DISTINCT ON), returning only the clock.
+    const latestAssign = await prisma.$queryRaw`
+      SELECT DISTINCT ON ("ticketId") "ticketId", (metadata->>'assigneeTouchedAt') AS clock
+      FROM "TicketEvent"
+      WHERE "eventType" = 'ticket_assignedAgent_changed'
+      ORDER BY "ticketId", "createdAt" DESC`;
+    latestAssign.forEach((row) => {
+      const boardClock = Number(row.clock || 0);
+      if (boardClock > 0) lastAssignChangeAt.set(row.ticketId, boardClock);
     });
   } catch (error) {
     console.error('Ticket field clock lookup failed:', error?.message || error);
@@ -4439,6 +4563,16 @@ function refreshDataHygieneCache(token) {
 }
 
 
+/* Saves reach the database one at a time, in the order they were merged.
+   Run side by side, a slower write of an older save could land after a newer
+   one and leave Postgres (and its assignment history) on the older agent. */
+let ticketDbWriteChain = Promise.resolve();
+function upsertBoardTicketsInOrder(state, req) {
+  const run = ticketDbWriteChain.then(() => upsertBoardTicketsToDatabase(state, req));
+  ticketDbWriteChain = run.catch(() => null);
+  return run;
+}
+
 async function upsertBoardTicketsToDatabase(state, req) {  if (!state || typeof state !== 'object') return { count: 0 };
 
   const allTickets = Array.isArray(state.allTickets) ? state.allTickets : [];
@@ -4668,9 +4802,13 @@ async function upsertBoardTicketsToDatabase(state, req) {  if (!state || typeof 
         before: existingTicket,
         after: ticket,
         fields: ['subject', 'senderEmail', 'companyName', 'status', 'priority', 'category', 'assignedAgent', 'csAgent', 'hubspotTicketId', 'jiraTicketKey', 'duplicateOfExternalId', 'body'],
-        fieldMetadata: assignMeta ? {
-          assignedAgent: { actor: assignMeta.by || null, source: assignMeta.source || null }
-        } : {}
+        fieldMetadata: {
+          assignedAgent: assignMeta
+            ? assignAuditMeta(assignMeta, state, externalId, req.session?.username)
+            : (Number(asPlainMap(state.ticketAssigneeTouchedAt)[externalId] || 0) > 0
+              ? { assigneeTouchedAt: Number(state.ticketAssigneeTouchedAt[externalId]) }
+              : {})
+        }
       });
     }
 
@@ -7499,6 +7637,176 @@ app.post('/api/jira/support-tickets/scope', requireAdmin, jiraSupportScopeLimite
     return res.status(500).json({ error: String(error.message || error) });
   }
 });
+/* Support ranking: who resolved the most tickets over a span of months, with
+   their SLA met % and the SLA of the Jira tickets they opened. Admin only - the
+   KPI dashboard's rule that nobody outside admin sees a colleague's
+   performance applies here too.
+
+   Counted from the KPI snapshot with the dashboard's own rules, so the two
+   agree: a ticket counts in the month it was resolved (kpiResolvedDate),
+   duplicates and spam are left out, and the SLA is ticketSlaSnapshot's
+   verdict (met / late; Jira- or Velma-held and unassigned tickets are "no
+   SLA"). Resolved credits from before the board count as resolved, with no
+   SLA. The Jira SLA is Jira's own verdict on the tickets the agent opened in
+   the span, as on the dashboard's Jira section.
+
+   ?from=YYYY-MM&to=YYYY-MM, both months included, at most 24 months. */
+const RANKING_MAX_MONTHS = 24;
+function rankingBounds(query) {
+  const parse = (v) => {
+    const m = String(v || '').trim().match(/^(\d{4})-(\d{2})$/);
+    if (!m) return null;
+    const y = Number(m[1]); const mo = Number(m[2]) - 1;
+    return mo >= 0 && mo <= 11 && y >= 2020 && y <= 2100 ? { y, m: mo } : null;
+  };
+  const from = parse(query.from);
+  const to = parse(query.to);
+  if (!from || !to) return { error: 'invalid_months' };
+  const span = (to.y - from.y) * 12 + (to.m - from.m) + 1;
+  if (span < 1) return { error: 'from_after_to' };
+  if (span > RANKING_MAX_MONTHS) return { error: 'span_too_long' };
+  const offsetRaw = query.tzOffset === undefined || query.tzOffset === '' ? NaN : Number(query.tzOffset);
+  const offsetMs = Number.isFinite(offsetRaw) && Math.abs(offsetRaw) <= 14 * 60 ? offsetRaw * 60_000 : null;
+  const monthStart = (y, m) => (offsetMs === null ? new Date(y, m, 1) : new Date(Date.UTC(y, m, 1) + offsetMs));
+  const start = monthStart(from.y, from.m);
+  const end = new Date(Math.min(Date.now(), monthStart(to.y, to.m + 1).getTime() - 1));
+  return { start, end, months: span, from: String(query.from), to: String(query.to) };
+}
+async function rankingData(bounds) {
+  const snapshot = await currentKpiSnapshot();
+  const now = snapshot.takenAt;
+  const resolved = snapshot.tickets.filter(t => normalizeDbStatusForBoard(t.status) === 'res'
+    && !t.duplicateOfExternalId
+    && isDateInBounds(kpiResolvedDate(t), bounds));
+  const credits = kpiResolvedCreditTickets().filter(c => isDateInBounds(c.resolvedAt, bounds));
+  let jira = null;
+  try {
+    const config = await getJiraConfig();
+    if (config.connected) {
+      await awaitJiraSupportSync(false);
+      jira = {
+        syncedAt: jiraSupportCache.syncedAt ? new Date(jiraSupportCache.syncedAt).toISOString() : null,
+        browseBaseUrl: config.browseBaseUrl || '',
+        tickets: (jiraSupportCache.tickets || []).filter(t => isDateInBounds(t.createdAt, bounds))
+      };
+    }
+  } catch (error) {
+    console.warn('Ranking: Jira figures unavailable:', error?.message || error);
+  }
+  return { snapshot, now, resolved, credits, jira };
+}
+app.get('/api/ranking', requireAdmin, async (req, res) => {
+  try {
+    const bounds = rankingBounds(req.query);
+    if (bounds.error) return res.status(400).json({ error: bounds.error });
+    const { snapshot, now, resolved, credits, jira } = await rankingData(bounds);
+    const rows = new Map();
+    const row = (code) => {
+      if (!rows.has(code)) rows.set(code, { agent: code, resolved: 0, slaMet: 0, slaLate: 0, noSla: 0, jiraLinked: 0, resolveHours: [], jiraOpened: 0, jiraSlaKnown: 0, jiraSlaBreached: 0 });
+      return rows.get(code);
+    };
+    SUPPORT_AGENT_CODES.forEach(code => row(code));
+    for (const t of resolved) {
+      const code = String(t.assignedAgent || '').trim().toUpperCase();
+      if (!SUPPORT_AGENT_CODES.has(code)) continue;
+      const r = row(code);
+      r.resolved++;
+      if (t.jiraTicketKey) r.jiraLinked++;
+      const sla = ticketSlaSnapshot(t, now);
+      if (sla.state === 'met') r.slaMet++;
+      else if (sla.state === 'breached') r.slaLate++;
+      else r.noSla++;
+      if (sla.state === 'met' || sla.state === 'breached') r.resolveHours.push(hoursFromMs(sla.shiftMs));
+    }
+    for (const c of credits) {
+      const code = String(c.assignedAgent || '').trim().toUpperCase();
+      if (!SUPPORT_AGENT_CODES.has(code)) continue;
+      row(code).resolved += c.count;
+      row(code).noSla += c.count;
+    }
+    if (jira) {
+      for (const t of jira.tickets) {
+        if (!t.opener || !rows.has(t.opener)) continue;
+        const r = rows.get(t.opener);
+        r.jiraOpened++;
+        if (t.sla) { r.jiraSlaKnown++; if (t.sla.breached) r.jiraSlaBreached++; }
+      }
+    }
+    const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+    const median = (list) => {
+      if (!list.length) return null;
+      const s = [...list].sort((a, b) => a - b); const mid = Math.floor(s.length / 2);
+      return Math.round((s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2) * 10) / 10;
+    };
+    const agents = [...rows.values()].map(({ resolveHours, ...r }) => ({
+      ...r,
+      slaPct: pct(r.slaMet, r.slaMet + r.slaLate),
+      medianResolveHours: median(resolveHours),
+      jiraSlaPct: jira ? pct(r.jiraSlaKnown - r.jiraSlaBreached, r.jiraSlaKnown) : null
+    })).sort((a, b) => b.resolved - a.resolved || (b.slaPct ?? -1) - (a.slaPct ?? -1) || a.agent.localeCompare(b.agent));
+    let rank = 0; let last = null;
+    agents.forEach((a, i) => { if (a.resolved !== last) { rank = i + 1; last = a.resolved; } a.rank = a.resolved ? rank : null; });
+    const totals = agents.reduce((t, a) => ({ resolved: t.resolved + a.resolved, slaMet: t.slaMet + a.slaMet, slaLate: t.slaLate + a.slaLate, noSla: t.noSla + a.noSla, jiraSlaKnown: t.jiraSlaKnown + a.jiraSlaKnown, jiraSlaBreached: t.jiraSlaBreached + a.jiraSlaBreached }),
+      { resolved: 0, slaMet: 0, slaLate: 0, noSla: 0, jiraSlaKnown: 0, jiraSlaBreached: 0 });
+    totals.slaPct = pct(totals.slaMet, totals.slaMet + totals.slaLate);
+    totals.jiraSlaPct = jira ? pct(totals.jiraSlaKnown - totals.jiraSlaBreached, totals.jiraSlaKnown) : null;
+    return res.json({
+      range: { from: bounds.from, to: bounds.to, start: bounds.start.toISOString(), end: bounds.end.toISOString(), months: bounds.months },
+      asOf: new Date(snapshot.takenAt).toISOString(),
+      jira: jira ? { connected: true, syncedAt: jira.syncedAt } : { connected: false },
+      totals,
+      agents
+    });
+  } catch (error) {
+    console.error('Ranking failed:', error);
+    return res.status(500).json({ error: 'ranking_failed' });
+  }
+});
+// One agent's resolved tickets in the span, newest first, with the SLA verdict
+// of each, and the Jira tickets they opened in it.
+app.get('/api/ranking/:agent', requireAdmin, async (req, res) => {
+  try {
+    const agent = String(req.params.agent || '').trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{2,40}$/.test(agent)) return res.status(400).json({ error: 'invalid_agent' });
+    const bounds = rankingBounds(req.query);
+    if (bounds.error) return res.status(400).json({ error: bounds.error });
+    const { now, resolved, credits, jira } = await rankingData(bounds);
+    const tickets = resolved
+      .filter(t => String(t.assignedAgent || '').trim().toUpperCase() === agent)
+      .map((t) => {
+        const sla = ticketSlaSnapshot(t, now);
+        return {
+          id: t.id,
+          externalId: t.externalId,
+          ticketNumber: t.displayNumber ? `#${String(t.displayNumber).padStart(4, '0')}` : null,
+          subject: t.subject || '(no subject)',
+          company: t.companyName || '',
+          priority: t.priority || 'Normal',
+          category: t.category || '',
+          createdAt: t.createdAt,
+          resolvedAt: kpiResolvedDate(t)?.toISOString() || null,
+          jiraKey: t.jiraTicketKey || null,
+          sla: sla.state === 'met' ? 'met' : sla.state === 'breached' ? 'late' : 'none',
+          slaWhy: sla.state === 'jira_hold' ? 'Jira' : sla.state === 'velma_hold' ? 'Velma bug' : sla.state === 'no_clock' ? 'No assignee' : null,
+          overdueHours: sla.state === 'breached' ? hoursFromMs(sla.overdueMs) : 0,
+          workedHours: hoursFromMs(sla.shiftMs),
+          targetHours: sla.targetHours,
+          override: !!sla.override
+        };
+      })
+      .sort((a, b) => String(b.resolvedAt || '').localeCompare(String(a.resolvedAt || '')));
+    const credited = credits.filter(c => String(c.assignedAgent || '').trim().toUpperCase() === agent).reduce((n, c) => n + c.count, 0);
+    const jiraTickets = jira ? jira.tickets.filter(t => t.opener === agent).map(t => ({
+      key: t.key, summary: t.summary, status: t.status, done: !!t.done, createdAt: t.createdAt, resolvedAt: t.resolvedAt,
+      sla: t.sla ? (t.sla.breached ? 'breached' : t.sla.state) : null
+    })).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))) : null;
+    return res.json({ agent, tickets, credited, jira: jiraTickets, browseBaseUrl: jira ? jira.browseBaseUrl : '' });
+  } catch (error) {
+    console.error('Ranking detail failed:', error);
+    return res.status(500).json({ error: 'ranking_detail_failed' });
+  }
+});
+
 /* The KPI dashboard's Jira section, worked out here so the same scoping
    applies as everywhere else on the dashboard.
 
@@ -13527,7 +13835,10 @@ app.get('/api/events', requireAuth, (req, res) => {
   }
 
   res.write(sseFrame(sseRev, 'hello', { rev: sseRev, actor: String(req.session.username || '').toUpperCase() }));
+  // Tagged with its person, for chat presence and direct messages.
+  res.chatCode = chatCodeForSession(req);
   SSE_CLIENTS.add(res);
+  announceChatPresenceSoon();
 
   const keepAlive = setInterval(() => {
     try { res.write(': ping\n\n'); } catch (_) {}
@@ -13536,8 +13847,281 @@ app.get('/api/events', requireAuth, (req, res) => {
   req.on('close', () => {
     clearInterval(keepAlive);
     SSE_CLIENTS.delete(res);
+    announceChatPresenceSoon();
     try { res.end(); } catch (_) {}
   });
+});
+
+/* ---------------------------------------------------------------------------
+   Team chat.
+
+   One team room everybody reads, plus direct messages between two people.
+   Kept in data/chat.json (not Postgres: no schema change for prod to apply),
+   last CHAT_KEEP_MS of messages, at most CHAT_MAX_MESSAGES.
+
+   Who is online is who has a board open: every open board holds the live
+   /api/events connection, tagged here with its person's code. Messages are
+   pushed over that same connection, but only to the people allowed to read
+   them (a direct message goes to its two people, never to every board), and
+   without an event id so they do not disturb the board's patch replay.
+
+   Tagging someone (@SFA) who has no board open sends them a Teams message
+   through CHAT_TEAMS_WEBHOOK_URL, a Power Automate flow (HTTP trigger, then
+   "Post message in a chat or channel" to recipientEmail). A direct message
+   to someone offline does the same. At most one Teams ping per person per
+   conversation every CHAT_TEAMS_COOLDOWN_MS, so a burst of messages is one
+   ping, not twenty.
+   --------------------------------------------------------------------------- */
+const CHAT_PATH = path.join(__dirname, 'data', 'chat.json');
+const CHAT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+const CHAT_MAX_MESSAGES = 4000;
+const CHAT_TEXT_MAX = 2000;
+const CHAT_TEAMS_WEBHOOK_URL = String(process.env.CHAT_TEAMS_WEBHOOK_URL || '').trim();
+const CHAT_TEAMS_COOLDOWN_MS = 10 * 60 * 1000;
+const CHAT_PRESENCE_GRACE_MS = 8000;
+if (!CHAT_TEAMS_WEBHOOK_URL) console.log('[chat] CHAT_TEAMS_WEBHOOK_URL is not set - tagging someone who is offline will not reach them in Teams.');
+
+function loadChatStore() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(CHAT_PATH, 'utf8'));
+    return {
+      messages: Array.isArray(raw?.messages) ? raw.messages : [],
+      reads: raw?.reads && typeof raw.reads === 'object' ? raw.reads : {},
+      teamsPinged: raw?.teamsPinged && typeof raw.teamsPinged === 'object' ? raw.teamsPinged : {}
+    };
+  } catch (_) {
+    return { messages: [], reads: {}, teamsPinged: {} };
+  }
+}
+const chatStore = loadChatStore();
+let chatPersistTimer = null;
+function persistChatSoon() {
+  if (chatPersistTimer) return;
+  chatPersistTimer = setTimeout(() => {
+    chatPersistTimer = null;
+    try {
+      fs.mkdirSync(path.dirname(CHAT_PATH), { recursive: true });
+      const tmp = `${CHAT_PATH}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(chatStore), 'utf8');
+      fs.renameSync(tmp, CHAT_PATH);
+    } catch (error) {
+      console.error('[chat] could not save:', error?.message || error);
+    }
+  }, 400);
+}
+function pruneChat(now = Date.now()) {
+  const cutoff = now - CHAT_KEEP_MS;
+  let list = chatStore.messages.filter(m => m && Number(m.at) > cutoff);
+  if (list.length > CHAT_MAX_MESSAGES) list = list.slice(-CHAT_MAX_MESSAGES);
+  chatStore.messages = list;
+  for (const [key, at] of Object.entries(chatStore.teamsPinged)) {
+    if (!(Number(at) > now - CHAT_TEAMS_COOLDOWN_MS)) delete chatStore.teamsPinged[key];
+  }
+}
+
+function chatCodeForSession(req) {
+  return userAgentCode({ username: req.session?.username }) || null;
+}
+
+// Everyone who can chat: active users, not service accounts. Read from the
+// users table, cached briefly (the list changes when Manage Users does).
+let chatRosterCache = { at: 0, list: [] };
+async function chatRoster(force = false) {
+  if (!force && Date.now() - chatRosterCache.at < 60 * 1000 && chatRosterCache.list.length) return chatRosterCache.list;
+  try {
+    const users = await prisma.user.findMany({
+      where: { isActive: true },
+      select: { id: true, username: true, displayName: true, email: true, team: true, role: true }
+    });
+    const list = users
+      .filter(u => String(u.team || '').toLowerCase() !== HIDDEN_TEAM)
+      .map(u => ({
+        code: userAgentCode(u),
+        name: String(u.displayName || u.username || '').trim() || userAgentCode(u),
+        email: String(u.email || '').trim().toLowerCase() || null,
+        team: u.team || null,
+        role: u.role || null,
+        avatarUrl: avatarUrlForUserId(u.id)
+      }))
+      .filter(u => u.code && !HIDDEN_AGENT_CODES.has(u.code));
+    const byCode = new Map();
+    list.forEach(u => { if (!byCode.has(u.code)) byCode.set(u.code, u); });
+    chatRosterCache = { at: Date.now(), list: [...byCode.values()].sort((a, b) => a.name.localeCompare(b.name)) };
+  } catch (error) {
+    console.warn('[chat] roster read failed:', error?.message || error);
+  }
+  return chatRosterCache.list;
+}
+
+function chatOnlineCodes() {
+  const codes = new Set();
+  SSE_CLIENTS.forEach(client => { if (client.chatCode) codes.add(client.chatCode); });
+  return codes;
+}
+
+// Direct conversations are 'dm:AAA|BBB', the two codes sorted.
+function chatDmKey(a, b) {
+  return 'dm:' + [String(a).toUpperCase(), String(b).toUpperCase()].sort().join('|');
+}
+function chatConvMembers(conv) {
+  const m = /^dm:([A-Z0-9_.-]{1,40})\|([A-Z0-9_.-]{1,40})$/.exec(String(conv || ''));
+  return m ? [m[1], m[2]] : null;
+}
+function chatCanRead(conv, code) {
+  if (conv === 'team') return true;
+  const members = chatConvMembers(conv);
+  return !!members && members.includes(code);
+}
+
+// Pushed to the given people only; no event id, so the board's replay of
+// missed patches (Last-Event-ID) never sees chat frames.
+function sseSendToCodes(codes, type, data) {
+  const frame = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
+  SSE_CLIENTS.forEach(client => {
+    if (codes && !codes.has(client.chatCode)) return;
+    try { client.write(frame); } catch (_) { SSE_CLIENTS.delete(client); }
+  });
+}
+
+// Presence changes are announced once things settle: a board reconnecting
+// (a network blip, a reload) should not flash its person offline and back.
+let chatPresenceTimer = null;
+let chatPresenceLast = '';
+function announceChatPresenceSoon() {
+  if (chatPresenceTimer) return;
+  chatPresenceTimer = setTimeout(() => {
+    chatPresenceTimer = null;
+    const online = [...chatOnlineCodes()].sort();
+    const sig = online.join(',');
+    if (sig === chatPresenceLast) return;
+    chatPresenceLast = sig;
+    sseSendToCodes(null, 'chat_presence', { online });
+  }, CHAT_PRESENCE_GRACE_MS);
+}
+
+function chatMentions(text, roster) {
+  const known = new Set(roster.map(u => u.code));
+  const out = new Set();
+  const re = /(^|[^A-Za-z0-9_])@([A-Za-z][A-Za-z0-9_.-]{1,30})/g;
+  let m;
+  while ((m = re.exec(String(text || '')))) {
+    const code = m[2].toUpperCase();
+    if (known.has(code)) out.add(code);
+  }
+  return [...out];
+}
+
+async function chatNotifyTeams(recipient, sender, message) {
+  if (!CHAT_TEAMS_WEBHOOK_URL) return false;
+  const email = recipient.email || csTeamsEmails(recipient.code)[0] || '';
+  if (!email) return false;
+  const key = `${recipient.code}|${message.conv}`;
+  const now = Date.now();
+  if (Number(chatStore.teamsPinged[key] || 0) > now - CHAT_TEAMS_COOLDOWN_MS) return false;
+  chatStore.teamsPinged[key] = now;
+  persistChatSoon();
+  const where = message.conv === 'team' ? 'the team chat' : 'a direct message';
+  const link = `${RESOLVED_ALERT_APP_URL}/?chat=${encodeURIComponent(message.conv === 'team' ? 'team' : sender.code)}`;
+  const preview = String(message.text || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+  try {
+    await postJson(CHAT_TEAMS_WEBHOOK_URL, {
+      recipientEmail: email,
+      recipientCode: recipient.code,
+      from: sender.code,
+      fromName: sender.name,
+      conversation: message.conv === 'team' ? 'Team chat' : 'Direct message',
+      text: preview,
+      link,
+      message: `${sender.name} (${sender.code}) ${message.conv === 'team' ? 'tagged you in' : 'sent you'} ${where} on the Support Kanban:\n\n"${preview}"\n\n[Open the Kanban](${link})`
+    });
+    return true;
+  } catch (error) {
+    console.warn(`[chat] Teams ping to ${recipient.code} failed:`, error?.message || error);
+    return false;
+  }
+}
+
+const chatSendLog = new Map();
+function chatRateLimited(code, now = Date.now()) {
+  const recent = (chatSendLog.get(code) || []).filter(at => at > now - 10000);
+  if (recent.length >= 15) { chatSendLog.set(code, recent); return true; }
+  recent.push(now);
+  chatSendLog.set(code, recent);
+  return false;
+}
+
+app.get('/api/chat', requireAuth, async (req, res) => {
+  const me = chatCodeForSession(req);
+  if (!me) return res.status(400).json({ error: 'no_identity' });
+  pruneChat();
+  const roster = await chatRoster();
+  const online = chatOnlineCodes();
+  const messages = chatStore.messages.filter(m => chatCanRead(m.conv, me)).slice(-600);
+  res.json({
+    me,
+    roster: roster.map(({ email, ...u }) => ({ ...u, online: online.has(u.code) })),
+    messages,
+    reads: chatStore.reads[me] || {},
+    teamsConfigured: !!CHAT_TEAMS_WEBHOOK_URL
+  });
+});
+
+app.post('/api/chat/messages', requireAuth, async (req, res) => {
+  const me = chatCodeForSession(req);
+  if (!me) return res.status(400).json({ error: 'no_identity' });
+  const text = String(req.body?.text || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return res.status(400).json({ error: 'empty' });
+  if (text.length > CHAT_TEXT_MAX) return res.status(400).json({ error: 'too_long', max: CHAT_TEXT_MAX });
+  if (chatRateLimited(me)) return res.status(429).json({ error: 'slow_down' });
+  const roster = await chatRoster();
+  const sender = roster.find(u => u.code === me) || { code: me, name: me };
+  let conv = String(req.body?.conv || 'team');
+  if (conv !== 'team') {
+    const to = String(req.body?.to || '').toUpperCase() || (chatConvMembers(conv) || []).find(c => c !== me);
+    if (!to || to === me || !roster.some(u => u.code === to)) return res.status(400).json({ error: 'unknown_recipient' });
+    conv = chatDmKey(me, to);
+  }
+  const now = Date.now();
+  const message = {
+    id: crypto.randomUUID(),
+    at: now,
+    from: me,
+    conv,
+    text,
+    mentions: chatMentions(text, roster).filter(c => c !== me)
+  };
+  chatStore.messages.push(message);
+  // Your own message is read by you.
+  chatStore.reads[me] = { ...(chatStore.reads[me] || {}), [conv]: now };
+  pruneChat(now);
+  persistChatSoon();
+
+  const members = chatConvMembers(conv);
+  sseSendToCodes(members ? new Set(members) : null, 'chat_message', message);
+
+  // Who should be told: the other person of a direct message, and anyone
+  // tagged. Online people see it on their board; offline ones get Teams.
+  const online = chatOnlineCodes();
+  const notify = new Set(message.mentions);
+  if (members) members.filter(c => c !== me).forEach(c => notify.add(c));
+  const teamsSent = [];
+  for (const code of notify) {
+    if (members && !members.includes(code)) continue; // tagged outside a DM they cannot read
+    if (online.has(code)) continue;
+    const recipient = roster.find(u => u.code === code);
+    if (recipient && await chatNotifyTeams(recipient, sender, message)) teamsSent.push(code);
+  }
+  res.json({ ok: true, message, teamsSent, teamsConfigured: !!CHAT_TEAMS_WEBHOOK_URL });
+});
+
+app.post('/api/chat/read', requireAuth, (req, res) => {
+  const me = chatCodeForSession(req);
+  const conv = String(req.body?.conv || '');
+  if (!me || !chatCanRead(conv, me)) return res.status(400).json({ error: 'invalid_conversation' });
+  const at = Math.min(Date.now(), Number(req.body?.at) || Date.now());
+  const mine = chatStore.reads[me] || (chatStore.reads[me] = {});
+  if (!(Number(mine[conv] || 0) >= at)) { mine[conv] = at; persistChatSoon(); }
+  res.json({ ok: true });
 });
 
 /* Board-only history.
@@ -13678,7 +14262,7 @@ app.post('/api/state', requireAuth, async (req, res) => {
   const result = await safeWriteState(state, { role: req.session.role, username: req.session.username });
   let ticketDb = { count: 0 };
   try {
-    ticketDb = await upsertBoardTicketsToDatabase(result.state || state, req);
+    ticketDb = await upsertBoardTicketsInOrder(result.state || state, req);
   } catch (error) {
     console.error('Ticket database sync failed:', error);
     await prisma.syncLog.create({
@@ -13708,6 +14292,15 @@ app.post('/api/state', requireAuth, async (req, res) => {
   try {
     const afterState = result.state || safeReadState();
     const { changes, overflow } = diffBoardMaps(beforeState, afterState);
+    // A held assignment did not change the stored value, so the diff has
+    // nothing to say about it: send the stored agent anyway, so any board
+    // still showing the refused one catches up.
+    for (const [heldId, held] of Object.entries(result.assignHeld || {})) {
+      if (!changes.some(c => c.field === 'ticketAssignee' && String(c.id) === heldId)) {
+        changes.push({ id: heldId, field: 'ticketAssigneeTouchedAt', value: held.at || null });
+        changes.push({ id: heldId, field: 'ticketAssignee', value: held.agent || null });
+      }
+    }
     const { added, removed } = diffBoardTickets(beforeState, afterState);
     const actor = String(req.session.username || '').toUpperCase() || null;
     // origin lets the sending tab ignore its own echo, so a patch in flight
@@ -13727,13 +14320,28 @@ app.post('/api/state', requireAuth, async (req, res) => {
        So say it per change: byActor is set only when this session's payload
        actually asked for the value that won. Anything else is the server's
        reconciliation and is attributed to no one. */
+    /* And attributable to whom. Every save carries the whole assignee map,
+       so "this session asked for it" is true of far more than the session's
+       own decisions - an automatic assignment its board ran, or a value it
+       had simply heard about. Naming the saving login made whoever's tab
+       flushed the save the agent "responsible". The board records who made
+       each assignment (ticketAssigneeBy, stamped with the same time as the
+       assignment), so that record is what is passed on: the person, or the
+       automatic rule with no person. */
     const requestedAssignee = (state.ticketAssignee && typeof state.ticketAssignee === 'object') ? state.ticketAssignee : {};
+    const requestedBy = (state.ticketAssigneeBy && typeof state.ticketAssigneeBy === 'object') ? state.ticketAssigneeBy : {};
+    const requestedTouch = (state.ticketAssigneeTouchedAt && typeof state.ticketAssigneeTouchedAt === 'object') ? state.ticketAssigneeTouchedAt : {};
     changes.forEach((change) => {
       if (!change || change.field !== 'ticketAssignee') return;
       const key = String(change.id);
       const asked = Object.prototype.hasOwnProperty.call(requestedAssignee, key)
         && String(requestedAssignee[key] || '') === String(change.value || '');
-      change.byActor = asked ? actor : null;
+      const meta = asked ? requestedBy[key] : null;
+      // The person who made this assignment, only when the record is about it
+      // (same clock, same agent) - see assignMetaMatches.
+      const sameChange = assignMetaMatches(meta, change.value, requestedTouch[key]);
+      change.byActor = sameChange && meta.by ? String(meta.by).trim().toUpperCase() || null : null;
+      change.bySource = sameChange && !meta.by && meta.source ? String(meta.source).slice(0, 80) : null;
     });
     if (overflow) {
       liveRev = sseBroadcast('board_reload', { reason: 'patch_overflow', actor });

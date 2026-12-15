@@ -1065,7 +1065,11 @@
 
     function selectUser(userId) {
       state.profilePanelMode = 'view';
-      state.selectedUserId = userId;
+      // The card hands over its id as text (data-user-id) while the list holds
+      // numbers, so a strict match found nobody and the panel fell back to
+      // "Pick someone". Keep the list's own id.
+      const picked = state.users.find(user => String(user.id) === String(userId));
+      state.selectedUserId = picked ? picked.id : null;
       state.avatarDataUrl = null;
       state.avatarRemoved = false;
       renderUsers();
