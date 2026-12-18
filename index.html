@@ -9350,6 +9350,16 @@ body > header :focus-visible,
 @media (prefers-reduced-motion: reduce) { .chat-dock { transition: none; } }
 </style>
 <style id="inky-panel-style">
+.inky-ask-sec p { margin: 0 0 6px; line-height: 1.45; }
+.inky-ask-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; line-height: 1.4; }
+.inky-ask-actions { display: flex; gap: 6px; margin-top: 6px; }
+.inky-ask-answer { border-left: 3px solid var(--indigo-600); }
+.inky-ask-foot { font-size: 11.5px; margin: 4px 2px 0; }
+.inky-ask-wait { padding: 18px 4px; }
+.inky-ask-form { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--slate-200); background: var(--surface, #fff); flex: 0 0 auto; }
+.inky-ask-form input { flex: 1; min-width: 0; border: 1px solid var(--slate-200); border-radius: 10px; padding: 7px 10px; font: inherit; background: transparent; color: inherit; }
+.inky-ask-form input:focus { outline: 2px solid color-mix(in srgb, var(--indigo-600) 45%, transparent); outline-offset: 0; }
+.modal .inky-ask:not(.inky-panel) .inky-ask-form { display: none; }
 /* Ask Inky as a window on the ticket's right (Notes is on its left). */
 #email-modal.inky-docked { gap: 14px; }
 #email-modal.inky-docked > .modal:not(#com-sheet) { min-width: 0; }
@@ -10735,8 +10745,11 @@ function inkyToggleFocus(){inkySetFocus(agentFocusUntil(inkyMe())?0:60);}
 /* ---- Mood: does this email sound upset? ----------------------------------- */
 const INKY_MOOD_STRONG=[/\bunacceptabl/i,/\binacceptabl/i,/\binaceptabl/i,/\binakzeptab/i,/\binaccettabil/i,/\blawyer|\bavocat|\babogad|\banwalt|\blegal action|\bpoursuite/i,/\bcancel+(ing|ation)? (our|the|my) (contract|subscription)|\br[ée]silier|\br[ée]siliation|\bcancelar (el|nuestro) contrato|\bk[üu]ndig/i,/\brefund|\brembours|\breembols|\br[üu]ckerstatt/i,/\bfurious|\bdisgust|\bscandal|\bworst\b|\bhorrible|\bterrible|\bpathetic|\bridicul|\bvergogn|\bhonteu/i,/\bcomplaint|\bplainte|\bqueja|\breclamaci[oó]n|\bbeschwerde|\breclamo/i,/\bescalat/i];
 const INKY_MOOD_MEDIUM=[/\bstill (not|no|waiting|nothing|broken)|\btoujours (pas|en attente|rien)|\btodav[ií]a (no|sin)|\bsigue sin|\bimmer noch (nicht|kein)|\bancora (non|niente)/i,/\bagain\b|\bencore une fois|\bde nuevo|\botra vez|\bschon wieder|\bancora una volta/i,/\b(second|third|3rd|2nd|fourth) (time|email|reminder|request)|\bderni[eè]re relance|\brelance\b/i,/\bno (response|answer|reply)|\bsans (r[ée]ponse|retour)|\bsin respuesta|\bkeine antwort|\bnessuna risposta/i,/\bnobody|\bpersonne ne|\bnadie\b|\bniemand/i,/\burgent|\burgente|\bdringend|\basap\b|\bimmediately|\bimm[ée]diatement|\binmediatamente|\bsofort\b|\bsubito\b/i,/\bdisappoint|\bd[ée]çu|\bdecepcion|\bentt[äa]usch|\bdelus/i,/\bfrustrat|\bfrustr[ée]|\bannoyed|\bénerv|\bmolest/i,/\bunhappy|\bm[ée]content|\binsatisf|\bunzufrieden/i,/\blosing (money|bookings|reservations|guests)|\bperd(ons|ent) des|\bperdiendo/i];
+const INKY_MOOD_ENABLED=false;
 const inkyMoodCache=new Map();
 function inkyMood(id){
+  // The client mood guess (keyword scoring) was taken off the board: every ticket reads as calm.
+  if(!INKY_MOOD_ENABLED)return{level:'calm',score:0,reasons:[]};
   const t=allTickets.find(x=>x.id===id);
   if(!t)return{level:'calm',score:0,reasons:[]};
   const text=inkyTicketText(t);
@@ -10759,6 +10772,7 @@ function inkyMood(id){
   return mood;
 }
 function inkyMoodBadgeHtml(id){
+  return''; // The client mood badge was taken off the board.
   if(!inkyIsOpen(id))return'';
   const m=inkyMood(id);
   if(m.level==='calm')return'';
@@ -10767,6 +10781,7 @@ function inkyMoodBadgeHtml(id){
 }
 // Upset clients first within a column, otherwise the order is kept.
 function inkyMoodFirst(list){
+  return list; // Columns keep their own order; the mood ranking was taken off the board.
   const rank={angry:0,upset:1,calm:2};
   return list.map((t,i)=>({t,i,r:inkyIsOpen(t.id)?rank[inkyMood(t.id).level]:2})).sort((a,b)=>a.r-b.r||a.i-b.i).map(x=>x.t);
 }
@@ -11217,50 +11232,68 @@ function inkyCloseAsk(){
   if(!el.hidden&&em?.classList.contains('open')&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){el.classList.add('ip-closing');setTimeout(()=>finish(true),170);}
   else finish();
 }
+/* Ask Inky: Claude's read of the ticket, from the server (/api/tickets/:id/inky),
+   built from the ticket's own message, notes, history, similar past tickets and
+   the templates. Nothing here is guessed in the browser. */
+function inkyAskList(items){return items.length?`<ul class="inky-ask-list">${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';}
+function inkyAskUseReply(text){
+  document.getElementById('em-reply-open')?.click();
+  setTimeout(()=>{const ta=document.getElementById('em-reply-body');if(!ta)return;ta.value=String(text||'')+(ta.value?'\n\n'+ta.value:'');ta.focus();ta.dispatchEvent(new Event('input',{bubbles:true}));},50);
+}
+function inkyAskSimilarHtml(rows){
+  if(!rows?.length)return'<div class="inky-muted">Nothing similar in the history yet.</div>';
+  return rows.map(r=>`<div class="inky-sim"><div class="inky-sim-head"><button type="button" class="inky-link" data-inky-sim="${esc(r.externalId||'')}">${esc(r.ticketNumber||'')}</button> ${esc(r.subject||'')} <span class="inky-muted">· ${esc(r.company||'')} · ${r.status==='res'?'resolved':'open'}${r.agent?' · '+esc(r.agent):''}</span></div>${r.lastNote?`<div class="inky-sim-note inky-muted">${esc(r.lastNote.by)}: "${esc(String(r.lastNote.text||'').slice(0,220))}${String(r.lastNote.text||'').length>220?'…':''}"</div>`:''}</div>`).join('');
+}
+function inkyAskReadHtml(read,similar,question){
+  const bySim=new Map((similar||[]).map(s=>[String(s.ticketNumber),s]));
+  const conf={high:['good','Well supported'],medium:['warn','Partly supported'],low:['bad','Little to go on']}[read.confidence]||['','']
+  const rel=(read.relatedTickets||[]).map(r=>{const s=bySim.get(String(r.ticketNumber));return`<div class="inky-sim"><div class="inky-sim-head"><button type="button" class="inky-link" data-inky-sim="${esc(s?.externalId||'')}">${esc(r.ticketNumber)}</button> ${esc(s?.subject||'')}</div><div class="inky-muted">${esc(r.howItHelps)}</div></div>`;}).join('');
+  return `${question&&read.answer?`<div class="inky-ask-sec inky-ask-answer"><h4>Your question</h4><div class="inky-muted">${esc(question)}</div><p>${esc(read.answer)}</p></div>`:''}
+    <div class="inky-ask-sec"><h4>What's going on</h4><p>${esc(read.summary)}</p>${conf[1]?`<span class="inky-chip ${conf[0]}">${conf[1]}</span>`:''}</div>
+    <div class="inky-ask-sec"><h4>The client wants</h4><p>${esc(read.clientWants)}</p></div>
+    <div class="inky-ask-sec"><h4>Where it stands</h4><p>${esc(read.whereItStands)}</p></div>
+    ${read.nextSteps?.length?`<div class="inky-ask-sec"><h4>Next steps</h4><ol class="inky-ask-list">${read.nextSteps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:''}
+    ${read.missingInfo?.length?`<div class="inky-ask-sec"><h4>Still missing</h4>${inkyAskList(read.missingInfo)}</div>`:''}
+    ${read.suggestedReply?`<div class="inky-ask-sec"><h4>Suggested reply</h4><pre class="inky-handover" id="inky-ask-reply">${esc(read.suggestedReply)}</pre><div class="inky-ask-actions"><button type="button" class="btn-out" data-inky-use-reply>Use in reply</button><button type="button" class="btn-out" data-inky-copy-reply>Copy</button></div></div>`:''}
+    ${rel?`<div class="inky-ask-sec"><h4>Past tickets that help</h4>${rel}</div>`:''}`;
+}
+async function inkyAskFetch(id,question,refresh){
+  const el=document.getElementById('inky-ask');
+  const out=el?.querySelector('#inky-ask-out');
+  if(!el||!out)return;
+  const token=(el._inkyToken||0)+1;el._inkyToken=token;
+  out.innerHTML=`<div class="inky-muted inky-ask-wait"><span class="spinner-sm"></span> ${question?'Inky is looking into your question…':'Inky is reading the ticket, its notes and similar past tickets…'}</div>`;
+  let data=null;
+  try{
+    const res=await fetch(`/api/tickets/${encodeURIComponent(id)}/inky`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:question||'',refresh:!!refresh})});
+    data=await res.json().catch(()=>null);
+    if(res.status===429&&!data)data={ok:false,message:'Inky is busy right now. Try again in a minute.'};
+  }catch(_){data={ok:false,message:'Could not reach the server.'};}
+  if(el._inkyToken!==token||el.dataset.ticket!==id)return;
+  if(data?.ok&&data.read){
+    out.innerHTML=inkyAskReadHtml(data.read,data.similar,question)+`<div class="inky-ask-foot inky-muted">${data.cached?'From a few minutes ago · ':''}Written by Inky from this ticket's message, notes and history. Check it before sending. <button type="button" class="inky-link" data-inky-refresh>Refresh</button></div>`;
+  }else{
+    out.innerHTML=`<div class="inky-ask-sec"><p class="inky-muted">${esc(data?.message||'Inky could not read this ticket right now.')}</p>${data?.error==='inky_not_configured'||data?.error==='not_in_database'?'':'<button type="button" class="btn-out" data-inky-refresh>Try again</button>'}</div>`
+      +(data?.similar?`<div class="inky-ask-sec"><h4>Similar tickets and how they were solved</h4>${inkyAskSimilarHtml(data.similar)}</div>`:'');
+  }
+  out.querySelectorAll('[data-inky-sim]').forEach(b=>b.addEventListener('click',()=>{const other=allTickets.find(x=>x.id===b.dataset.inkySim);if(other)openEmailModal(other);else showToast('That ticket is no longer on the board','warn');}));
+  out.querySelector('[data-inky-use-reply]')?.addEventListener('click',()=>inkyAskUseReply(data.read.suggestedReply));
+  out.querySelector('[data-inky-copy-reply]')?.addEventListener('click',()=>{navigator.clipboard?.writeText(data.read.suggestedReply).then(()=>showToast('Reply copied','ok'),()=>showToast('Could not copy','warn'));});
+  out.querySelector('[data-inky-refresh]')?.addEventListener('click',()=>inkyAskFetch(id,question,true));
+}
 async function inkyOpenAsk(id){
   const el=document.getElementById('inky-ask');
   if(!el)return;
   if(!el.hidden&&el.dataset.ticket===id){inkyCloseAsk();return;}
   el.hidden=false;el.dataset.ticket=id;
   document.getElementById('em-inky-btn')?.classList.add('active');
-  const t=allTickets.find(x=>x.id===id);
-  const mood=inkyMood(id);
-  const health=inkyHealthFor(id);
-  const moodHtml=mood.level==='calm'?'<span class="inky-chip good">Calm tone</span>':`<span class="inky-chip ${mood.level==='angry'?'bad':'warn'}">${mood.level==='angry'?'Sounds very unhappy':'Sounds unhappy'}</span> <span class="inky-muted">${esc(mood.reasons.join(', '))}</span>`;
-  const healthHtml=health?`<span class="inky-chip ${health.level==='risk'?'bad':health.level==='watch'?'warn':'good'}">${esc(health.company)}: ${health.score}/100</span> <span class="inky-muted">${esc(health.reasons.join(' · ')||'no worries')}</span>`:'';
   el.innerHTML=`<div class="inky-ask-head"><span class="inky-title-face" aria-hidden="true">&#128025;</span><span class="inky-ask-titles"><small>Ask Inky · ${esc(ticketDisplayNumber(id))}</small><strong>Inky's read</strong></span><button type="button" class="inky-ask-close" aria-label="Close" data-inky-ask-close>&times;</button></div>
-    <div class="inky-ask-body"><div class="inky-ask-row">${moodHtml}</div>${healthHtml?`<div class="inky-ask-row">${healthHtml}</div>`:''}
-    <div class="inky-ask-sec"><h4>Similar tickets and how they were solved</h4><div id="inky-ask-similar" class="inky-muted"><span class="spinner-sm"></span> Looking…</div></div>
-    <div class="inky-ask-sec"><h4>Suggested reply template</h4><div id="inky-ask-tpl" class="inky-muted"><span class="spinner-sm"></span> Looking…</div></div>
-    <div class="inky-ask-sec"><h4>Handover summary</h4><pre class="inky-handover">${esc(inkyHandoverText(id,'',agentIdentityCode(ticketAssignee[id])||'next agent').replace(/^Handover to [^.]+\.\n/,''))}</pre></div></div>`;
+    <div class="inky-ask-body"><div id="inky-ask-out"></div></div>
+    <form class="inky-ask-form" data-inky-ask-form><input type="text" id="inky-ask-q" maxlength="1000" placeholder="Ask Inky about this ticket…" autocomplete="off"><button type="submit" class="btn-primary">Ask</button></form>`;
   inkyDockAsk(el);
   el.querySelector('[data-inky-ask-close]').addEventListener('click',inkyCloseAsk);
-  // Similar tickets (the server's lookup over the ticket history).
-  fetch(`/api/tickets/${encodeURIComponent(id)}/similar?limit=4`,{credentials:'include'}).then(r=>r.ok?r.json():null).then(out=>{
-    const box=document.getElementById('inky-ask-similar');
-    if(!box||el.dataset.ticket!==id)return;
-    const rows=Array.isArray(out?.rows)?out.rows:[];
-    if(!rows.length){box.textContent='Nothing similar in the history yet.';return;}
-    box.classList.remove('inky-muted');
-    box.innerHTML=rows.map(r=>`<div class="inky-sim"><div class="inky-sim-head"><button type="button" class="inky-link" data-inky-sim="${esc(r.externalId||'')}">${esc(r.ticketNumber||'')}</button> ${esc(r.subject)} <span class="inky-muted">· ${esc(r.company)} · ${esc(r.status==='res'?'resolved':'open')}${r.agent?' · '+esc(r.agent):''}</span></div>${r.lastNote?`<div class="inky-sim-note">"${esc(r.lastNote.text.slice(0,240))}${r.lastNote.text.length>240?'…':''}" <span class="inky-muted">- ${esc(r.lastNote.by)}</span></div>`:''}</div>`).join('');
-    box.querySelectorAll('[data-inky-sim]').forEach(b=>b.addEventListener('click',()=>{const other=allTickets.find(x=>x.id===b.dataset.inkySim);if(other)openEmailModal(other);else showToast('That ticket is no longer on the board','warn');}));
-  }).catch(()=>{const box=document.getElementById('inky-ask-similar');if(box)box.textContent='Could not look up similar tickets.';});
-  // Template: best word overlap with the ticket's subject, summary and type.
-  inkyTemplates().then(list=>{
-    const box=document.getElementById('inky-ask-tpl');
-    if(!box||el.dataset.ticket!==id)return;
-    const st=SUBTYPE_BY_ID[ticketSubtype[id]||''];
-    const want=new Set(inkyTokens(`${inkyTicketText(t)} ${ticketCategory[id]||''} ${st?.label||''}`));
-    const scored=list.map(tp=>{const words=inkyTokens(`${tp.name} ${tp.name} ${tp.body}`);const hit=words.filter(w=>want.has(w)).length;return{tp,score:hit/Math.sqrt(words.length+1)};}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,2);
-    if(!scored.length){box.textContent=list.length?'No template matches this ticket well.':'There are no templates yet.';return;}
-    box.classList.remove('inky-muted');
-    box.innerHTML=scored.map(({tp})=>`<div class="inky-tpl"><div><strong>${esc(tp.name)}</strong><div class="inky-muted inky-tpl-body">${esc(String(tp.body||'').slice(0,160))}${String(tp.body||'').length>160?'…':''}</div></div><button type="button" class="btn-out" data-inky-tpl="${esc(tp.id)}">Use in reply</button></div>`).join('');
-    box.querySelectorAll('[data-inky-tpl]').forEach(b=>b.addEventListener('click',()=>{
-      const tp=list.find(x=>String(x.id)===b.dataset.inkyTpl);if(!tp)return;
-      document.getElementById('em-reply-open')?.click();
-      setTimeout(()=>{const ta=document.getElementById('em-reply-body');if(!ta)return;ta.value=String(tp.body||'')+(ta.value?'\n\n'+ta.value:'');ta.focus();ta.dispatchEvent(new Event('input',{bubbles:true}));},50);
-    }));
-  });
+  el.querySelector('[data-inky-ask-form]').addEventListener('submit',e=>{e.preventDefault();const q=el.querySelector('#inky-ask-q').value.trim();if(!q)return;inkyAskFetch(id,q,false);});
+  inkyAskFetch(id,'',false);
 }
 document.addEventListener('click',e=>{if(e.target.closest('#em-inky-btn')&&emCurrentTicket){e.preventDefault();inkyOpenAsk(emCurrentTicket.id);}});
 
@@ -13541,7 +13574,7 @@ async function loadState(){
     };
   }
   if(Array.isArray(s.savedViews))savedViews=s.savedViews.filter(v=>v&&typeof v.name==='string').slice(-30);
-  if(s.spamSenders)spamSenders=new Set(s.spamSenders);
+  if(s.spamSenders)spamSenders=new Set(s.spamSenders.filter(x=>!isPlaceholderSender(x)));
   if(s.hsCache&&typeof s.hsCache==='object')hsCache=s.hsCache;if(s.domainCompanyCache&&typeof s.domainCompanyCache==='object')domainCompanyCache=s.domainCompanyCache;
   if(Array.isArray(s.readMentions))readMentions=new Set(s.readMentions);
   if(Array.isArray(s.jiraAlerts))jiraAlerts=s.jiraAlerts;
@@ -14131,10 +14164,13 @@ function refreshSLABadges(){refreshBreakState();document.querySelectorAll('[data
 async function syncTicketStatusToHubspot(ticketId,newCol){const hsId=ticketHubspotId[ticketId];if(!hsId)return{ok:false,reason:'missing_hubspot_ticket_id'};try{const res=await fetch(`/api/hubspot/tickets/${encodeURIComponent(hsId)}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({kanbanStatus:HUBSPOT_STATUS_BY_STAGE[newCol]||'new'})});const out=await res.json().catch(()=>({}));if(!res.ok)return{ok:false,reason:'api_error',error:String(out?.error||res.status)};return{ok:true};}catch(e){return{ok:false,reason:'network_error',error:String(e?.message||e)};}}
 
 //  Spam 
-function recordSpamSender(spamEmail){if(!spamEmail||isQuintaSender(spamEmail)||spamSenders.has(spamEmail))return 0;spamSenders.add(spamEmail);let count=0;allTickets.forEach(t=>{const te=ticketClientEmail[t.id]||t.email.sender?.toLowerCase();if(te===spamEmail){ticketCategory[t.id]='Spam';count++;}});return count;}
+// Manual tickets all share the made-up sender manual@ticket: recording it as
+// spam sent every manual ticket to spam. Placeholder addresses are never recorded.
+function isPlaceholderSender(email){const e=String(email||'').trim().toLowerCase();if(!e||!e.includes('@'))return true;if(e==='manual@ticket'||e==='feedback@board')return true;return !/\.[a-z]{2,}$/.test(e.split('@')[1]||'');}
+function recordSpamSender(spamEmail){if(!spamEmail||isPlaceholderSender(spamEmail)||isQuintaSender(spamEmail)||spamSenders.has(spamEmail))return 0;spamSenders.add(spamEmail);let count=0;allTickets.forEach(t=>{const te=ticketClientEmail[t.id]||t.email.sender?.toLowerCase();if(te===spamEmail){ticketCategory[t.id]='Spam';count++;}});return count;}
 // Records the ticket's sender as spam, so their other tickets and new mail
 // follow it. Quinta senders are never recorded. True when a toast was shown.
-function recordTicketSenderAsSpam(id,email){const spamEmail=ticketClientEmail[id]||email?.sender?.toLowerCase();if(!spamEmail||isQuintaSender(spamEmail))return false;const rc=recordSpamSender(spamEmail);showToast(rc>1?` Spam recorded · ${rc} tickets marked`:' Spam sender recorded','spam-t');return true;}
+function recordTicketSenderAsSpam(id,email){const spamEmail=ticketClientEmail[id]||email?.sender?.toLowerCase();if(!spamEmail||isPlaceholderSender(spamEmail)||isQuintaSender(spamEmail))return false;const rc=recordSpamSender(spamEmail);showToast(rc>1?` Spam recorded · ${rc} tickets marked`:' Spam sender recorded','spam-t');return true;}
 function getSpamTickets(){return allTickets.filter(t=>ticketCategory[t.id]==='Spam'&&normalizeTicketStage(ticketState[t.id]||'new')!=='res'&&ticketVisibleToCurrentUser(t)).sort((a,b)=>new Date(b.email.receivedDateTime||0)-new Date(a.email.receivedDateTime||0));}
 function updateSpamBadge(){const cnt=getSpamTickets().length;const badge=document.getElementById('spam-count');const btn=document.getElementById('spam-view-btn');if(cnt>0){badge.textContent=cnt>99?'99+':cnt;badge.style.display='inline-flex';}else{badge.style.display='none';}(cnt>0&&!btn.classList.contains('active'))&&(btn.style.fontWeight='700');}
 function getArchivedTickets(){return allTickets.filter(t=>isArchivedTicket(t.id)&&ticketVisibleToCurrentUser(t)).sort((a,b)=>(ticketArchived[b.id]?.archivedAt||0)-(ticketArchived[a.id]?.archivedAt||0));}
@@ -15803,8 +15839,22 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight') atStepLightbox(1);
 });
 
-//  Create ticket modal 
+/* A failure in the new-ticket form used to be silent: the button did nothing
+   and nobody knew why. Now the agent is told, and the server log gets the
+   error with their login, so the cause can be found. */
+function reportClientError(where,error){
+  try{fetch('/api/client-error',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({where,message:String(error?.message||error).slice(0,500),stack:String(error?.stack||'').slice(0,2000),ua:navigator.userAgent.slice(0,200)})}).catch(()=>{});}catch(_){}
+}
 function openCreateModal(){
+  try{openCreateModalInner();}
+  catch(error){
+    reportClientError('openCreateModal',error);
+    document.getElementById('create-modal')?.classList.add('open');
+    showToast('Part of the new ticket form did not load ('+String(error?.message||error).slice(0,120)+'). You can still fill it in.','warn');
+  }
+}
+//  Create ticket modal 
+function openCreateModalInner(){
   document.getElementById('ct-subject').value='';
   document.getElementById('ct-desc').value='';
   document.getElementById('ct-priority').value='Medium';
@@ -15832,8 +15882,16 @@ document.getElementById('theme-toggle-btn')?.addEventListener('click',()=>{
 });
 document.getElementById('ct-category').addEventListener('change',e=>{populateCreateSubtypeOptions(e.target.value||'Other','');});
 document.getElementById('ct-submit').addEventListener('click',async()=>{
+  try{await submitCreateTicket();}
+  catch(error){
+    reportClientError('submitCreateTicket',error);
+    const btn=document.getElementById('ct-submit');if(btn){btn.disabled=false;btn.textContent='Create Ticket';}
+    showToast('The ticket could not be created: '+String(error?.message||error).slice(0,160),'warn');
+  }
+});
+async function submitCreateTicket(){
   const subject=document.getElementById('ct-subject').value.trim();
-  if(!subject){document.getElementById('ct-subject').focus();return;}
+  if(!subject){document.getElementById('ct-subject').focus();showToast('Give the ticket a subject first','warn');return;}
   const rawJira=document.getElementById('ct-jira').value.trim();
   const jiraKey=rawJira?canonicalJiraKey(rawJira):'';
   if(rawJira&&!jiraKey){document.getElementById('ct-jira').focus();showToast('Use a Jira ticket like QS-8385 or paste a Jira URL.');return;}
@@ -15891,7 +15949,7 @@ document.getElementById('ct-submit').addEventListener('click',async()=>{
   if(clientEmail)enrichWithHubSpot();
   if(jiraKey)await refreshLinkedJiraIssues(true);
   await syncTicketToHubspot(ticket);
-});
+}
 
 //  Edit manual ticket modal
 let editManualTicketId=null;
@@ -26496,7 +26554,7 @@ async function poll(){if(!hasCowork){startCountdown();return;}const res=await fe
   deduped.sort((a,b)=>new Date(b.receivedDateTime||0)-new Date(a.receivedDateTime||0));
   addTickets(deduped);
   autoAssignNew(allTickets);
-  allTickets.forEach(t=>{const te=ticketClientEmail[t.id]||t.email.sender?.toLowerCase();if(te&&spamSenders.has(te))ticketCategory[t.id]='Spam';});
+  allTickets.forEach(t=>{const te=ticketClientEmail[t.id]||t.email.sender?.toLowerCase();if(te&&!isPlaceholderSender(te)&&spamSenders.has(te))ticketCategory[t.id]='Spam';});
   saveState();
   const nonSpam=allTickets.filter(t=>ticketCategory[t.id]!=='Spam');
   const newest=nonSpam[0]?.email?.receivedDateTime;

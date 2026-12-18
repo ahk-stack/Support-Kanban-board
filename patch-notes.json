@@ -1,6 +1,18 @@
 {
   "patches": [
     {
+      "date": "2026-12-16",
+      "title": "Smarter Inky",
+      "notes": [
+        { "type": "fixed", "text": "Manual tickets that were all sent to Spam by mistake are back in their categories, and back in the resolved counts and KPIs. Marking a manual ticket as spam no longer affects any other ticket." },
+        { "type": "improved", "text": "Ask Inky now gives a real read of the ticket: what is going on, what the client wants, next steps, what is still missing, a suggested reply you can drop into your answer, and past tickets that help. You can also ask it a question about the ticket." },
+        { "type": "improved", "text": "The \"Unhappy client\" label is gone from cards, and columns no longer reorder tickets by how the client sounds." },
+        { "type": "fixed", "text": "If the new ticket form ever fails to open or save, you now see why instead of nothing happening." },
+        { "type": "fixed", "text": "In the ticket audit board, \"Done by\" and the activity chips now filter the tickets shown, instead of listing every ticket." },
+        { "type": "fixed", "text": "In the ticket audit activity list, the day headings no longer pile up or show rows through them while you scroll." }
+      ]
+    },
+    {
       "date": "2026-12-14",
       "title": "Team Talk",
       "notes": [

@@ -3010,6 +3010,8 @@ async function safeWriteState(state, actor = null) {
   // Before any merging, so a refused field is merged from the current state
   // like any other value this save did not touch.
   const refusedChanges = actor ? applyRolePermissionsToStateWrite(currentState, nextState, actor) : [];
+  // A placeholder address (manual@ticket) on the spam list sends every manual ticket to spam.
+  stripPlaceholderSpamSenders(nextState);
   // The take log is the server's own record; nothing a board sends replaces it.
   if (!actor) nextState.supportTakeLog = asPlainMap(currentState.supportTakeLog);
   const currentMeta = currentState._meta || {};
@@ -9815,20 +9817,17 @@ function jaccard(a, b) {
   return shared / (a.size + b.size - shared);
 }
 
-app.get('/api/tickets/:externalId/similar', requireAuth, async (req, res) => {
-  try {
-    const externalId = String(req.params.externalId || '').trim();
-    if (!externalId) return res.status(400).json({ error: 'missing_ticket' });
-    const limit = Math.min(10, Math.max(1, Number(req.query.limit) || 5));
-
+// The similar-ticket lookup itself, shared by the route and by Ask Inky.
+// Null when the ticket is not in the database yet.
+async function findSimilarTickets(externalId, limit) {
     const source = await prisma.ticket.findUnique({ where: { externalId }, select: INSIGHT_TICKET_SELECT });
-    if (!source) return res.json({ ok: true, externalId, rows: [], note: 'not_in_database' });
+    if (!source) return null;
 
     const or = [];
     if (source.senderEmail) or.push({ senderEmail: source.senderEmail });
     if (source.companyName) or.push({ companyName: source.companyName });
     if (source.category) or.push({ category: source.category });
-    if (!or.length) return res.json({ ok: true, externalId, rows: [] });
+    if (!or.length) return [];
 
     const candidates = await prisma.ticket.findMany({
       where: { AND: [{ OR: or }, { NOT: { externalId } }, { duplicateOfExternalId: null }] },
@@ -9856,10 +9855,7 @@ app.get('/api/tickets/:externalId/similar', requireAuth, async (req, res) => {
     const lastComment = new Map();
     for (const comment of comments) if (!lastComment.has(comment.ticketId)) lastComment.set(comment.ticketId, comment);
 
-    return res.json({
-      ok: true,
-      externalId,
-      rows: scored.map(({ candidate, overlap, sameSender, sameCompany, resolved, score }) => {
+    return scored.map(({ candidate, overlap, sameSender, sameCompany, resolved, score }) => {
         const comment = lastComment.get(candidate.id);
         return {
           ticketNumber: ticketNumberOf(candidate),
@@ -9876,11 +9872,195 @@ app.get('/api/tickets/:externalId/similar', requireAuth, async (req, res) => {
           score: Math.round(score * 100) / 100,
           lastNote: comment ? { text: String(comment.comment || '').slice(0, 600), by: comment.user?.username ? String(comment.user.username).toUpperCase() : 'SYSTEM', at: comment.createdAt } : null
         };
-      })
-    });
+      });
+}
+
+app.get('/api/tickets/:externalId/similar', requireAuth, async (req, res) => {
+  try {
+    const externalId = String(req.params.externalId || '').trim();
+    if (!externalId) return res.status(400).json({ error: 'missing_ticket' });
+    const limit = Math.min(10, Math.max(1, Number(req.query.limit) || 5));
+    const rows = await findSimilarTickets(externalId, limit);
+    if (rows === null) return res.json({ ok: true, externalId, rows: [], note: 'not_in_database' });
+    return res.json({ ok: true, externalId, rows });
   } catch (error) {
     console.error('Similar tickets failed:', error);
     return res.status(500).json({ error: 'similar_tickets_failed' });
+  }
+});
+
+// --- Ask Inky ----------------------------------------------------------------
+//
+// Inky's read of one ticket, written by Claude from what the board actually
+// holds: the client's message, the notes, the ticket's history, similar past
+// tickets with how they were solved, and the reply templates. No keyword
+// scores and nothing invented - when the material does not say, the answer
+// says so. Needs ANTHROPIC_API_KEY on the server; without it the panel still
+// shows the similar tickets and templates, and says why there is no read.
+const INKY_MODEL = String(process.env.INKY_MODEL || 'claude-opus-5-5').trim();
+const INKY_EFFORT = String(process.env.INKY_EFFORT || 'low').trim();
+const INKY_CACHE_MS = 30 * 60 * 1000;
+const inkyAskCache = new Map();
+const inkyAskLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
+
+const INKY_SYSTEM_PROMPT = `You are Inky, the assistant built into the Quinta support board. Quinta sells hotel software (Velma, the AI guest assistant; Q-Data, the hotel knowledge base; Q-Connect integrations with PMS and booking engines; Q-SEO; Q-Mail; Q-Voice and others). Support agents and customer-success managers open a ticket and ask you for a read.
+
+Work only from the material you are given: the ticket, its notes, its history, similar past tickets and the reply templates. Do not invent facts, names, dates, prices, settings or past events. When the material does not say something, say that plainly ("The ticket doesn't say which PMS they use") instead of guessing. Similar tickets are only useful when they are genuinely about the same problem; skip ones that merely share a word or a company.
+
+Be concrete and brief. Agents read this in a side panel between other tickets: short sentences, no filler, no restating the question. Next steps are actions an agent can take now, in order. A suggested reply is written to the client, in the language the client wrote in, polite and specific, signed off without a name; leave it empty when the next move is internal and nothing should be sent yet. Never put internal notes, ticket numbers of other clients or agent names into the client reply.`;
+
+const INKY_READ_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['summary', 'clientWants', 'whereItStands', 'nextSteps', 'missingInfo', 'suggestedReply', 'relatedTickets', 'answer', 'confidence'],
+  properties: {
+    summary: { type: 'string', description: 'Two or three sentences: what this ticket is about.' },
+    clientWants: { type: 'string', description: 'What the client is asking for, in one sentence.' },
+    whereItStands: { type: 'string', description: 'Where it stands now and who is waiting on whom, from the notes and history.' },
+    nextSteps: { type: 'array', items: { type: 'string' }, description: 'Concrete actions, in order. At most five.' },
+    missingInfo: { type: 'array', items: { type: 'string' }, description: 'Information still needed from the client or a colleague. Empty when nothing is missing.' },
+    suggestedReply: { type: 'string', description: 'A reply to the client in their language, or empty when nothing should be sent yet.' },
+    relatedTickets: {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false, required: ['ticketNumber', 'howItHelps'],
+        properties: { ticketNumber: { type: 'string' }, howItHelps: { type: 'string' } }
+      },
+      description: 'Only similar tickets from the material that genuinely help, with what to reuse from them.'
+    },
+    answer: { type: 'string', description: "The answer to the agent's question, or empty when there is no question." },
+    confidence: { type: 'string', enum: ['high', 'medium', 'low'], description: 'How well the material supports this read.' }
+  }
+};
+
+let inkyClient = null;
+let inkyClientKey = null;
+function getInkyClient() {
+  const apiKey = String(process.env.INKY_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY || '').trim();
+  if (!apiKey) return null;
+  if (!inkyClient || inkyClientKey !== apiKey) {
+    inkyClient = new Anthropic({ apiKey, maxRetries: 2 });
+    inkyClientKey = apiKey;
+  }
+  return inkyClient;
+}
+
+function inkyClip(text, max) {
+  const s = String(text || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  return s.length > max ? `${s.slice(0, max)}\n[... cut, ${s.length - max} more characters]` : s;
+}
+
+async function buildInkyMaterial(externalId) {
+  const ticket = await prisma.ticket.findUnique({
+    where: { externalId },
+    select: {
+      ...INSIGHT_TICKET_SELECT, senderName: true, jiraTicketKey: true, velmaBugId: true, body: true,
+      emailBody: true, emailBodyType: true, emailBodyMessageId: true, slaResetAt: true, source: true
+    }
+  });
+  if (!ticket) return null;
+  const state = safeReadState();
+  const boardNotes = (asPlainMap(state.ticketComments)[externalId] || [])
+    .filter(n => n && String(n.text || '').trim())
+    .slice(-30);
+  const events = await prisma.ticketEvent.findMany({
+    where: { ticketId: ticket.id },
+    select: { eventType: true, oldValue: true, newValue: true, createdAt: true, user: { select: { username: true } } },
+    orderBy: { createdAt: 'asc' },
+    take: 200
+  });
+  const history = dedupeTicketEvents(events.map(e => ({ ...e, ticketId: ticket.id })))
+    .filter(e => /status|assignedAgent|csAgent|priority|jira/i.test(e.eventType))
+    .slice(-25)
+    .map(e => `${new Date(e.createdAt).toISOString().slice(0, 16).replace('T', ' ')} ${e.eventType.replace(/^ticket_|_changed$/g, '')}: ${e.oldValue || '-'} -> ${e.newValue || '-'}${e.user?.username ? ` (by ${String(e.user.username).toUpperCase()})` : ''}`);
+  const message = ticket.emailBody
+    ? (String(ticket.emailBodyType || '').toLowerCase() === 'html' ? stripHtml(ticket.emailBody) : ticket.emailBody)
+    : (ticket.body || '');
+  const similar = await findSimilarTickets(externalId, 5).catch(() => []);
+  const templates = await prisma.template.findMany({ orderBy: { updatedAt: 'desc' }, select: { id: true, name: true, body: true }, take: 40 }).catch(() => []);
+  const signature = [ticket.updatedAt?.getTime?.() || 0, ticket.emailBodyMessageId || '', boardNotes.length, boardNotes[boardNotes.length - 1]?.ts || '', events.length].join('|');
+
+  const parts = [
+    `TICKET ${ticketNumberOf(ticket) || ''}`,
+    `Subject: ${ticket.subject || '(no subject)'}`,
+    `From: ${ticket.senderName || ''} <${ticket.senderEmail || 'unknown'}> - company: ${ticket.companyName || 'unknown'}`,
+    `Status: ${ticket.status} - priority: ${ticket.priority} - category: ${ticket.category || 'none'}`,
+    `Support agent: ${ticket.assignedAgent || 'unassigned'} - CS owner: ${ticket.csAgent || 'none'}`,
+    `Opened: ${ticket.createdAt?.toISOString?.() || '?'}${ticket.slaResetAt ? ` - last client reply: ${ticket.slaResetAt.toISOString()}` : ''}${ticket.resolvedAt ? ` - resolved: ${ticket.resolvedAt.toISOString()}` : ''}`,
+    ticket.jiraTicketKey ? `Linked Jira issue: ${ticket.jiraTicketKey}` : null,
+    ticket.velmaBugId ? 'Linked to a Velma bug in the bug sheet.' : null,
+    '',
+    'LATEST MESSAGE IN THE THREAD:',
+    inkyClip(message, 12000) || '(no message text stored)',
+    '',
+    'NOTES ON THE TICKET (oldest first):',
+    boardNotes.length
+      ? boardNotes.map(n => `- ${n.ts ? new Date(n.ts).toISOString().slice(0, 16).replace('T', ' ') : ''} ${n.author || '?'}${n.auto ? ' (automatic)' : ''}: ${inkyClip(n.text, 1200)}`).join('\n')
+      : '(no notes)',
+    '',
+    'HISTORY:',
+    history.length ? history.join('\n') : '(no recorded changes)',
+    '',
+    'SIMILAR PAST TICKETS:',
+    similar.length
+      ? similar.map(s => `- ${s.ticketNumber} [${s.status === 'res' ? 'resolved' : 'open'}] "${s.subject}" - ${s.company} (${s.why.join(', ')})${s.lastNote ? `\n  last note by ${s.lastNote.by}: ${inkyClip(s.lastNote.text, 600)}` : ''}`).join('\n')
+      : '(none found)',
+    '',
+    'REPLY TEMPLATES (name: start of text):',
+    templates.length ? templates.map(t => `- ${t.name}: ${inkyClip(t.body, 300).replace(/\n+/g, ' ')}`).join('\n') : '(none)'
+  ].filter(line => line !== null);
+  return { ticket, similar, templates, signature, text: parts.join('\n') };
+}
+
+app.post('/api/tickets/:externalId/inky', requireAuth, inkyAskLimiter, async (req, res) => {
+  const externalId = String(req.params.externalId || '').trim();
+  if (!externalId) return res.status(400).json({ error: 'missing_ticket' });
+  const question = String(req.body?.question || '').trim().slice(0, 1000);
+  try {
+    const material = await buildInkyMaterial(externalId);
+    if (!material) return res.json({ ok: false, error: 'not_in_database', message: 'This ticket is not saved yet. Try again in a few seconds.' });
+    const similar = material.similar.map(s => ({ ticketNumber: s.ticketNumber, externalId: s.externalId, subject: s.subject, company: s.company, status: s.status, agent: s.agent, why: s.why, lastNote: s.lastNote }));
+    const client = getInkyClient();
+    if (!client) return res.json({ ok: false, error: 'inky_not_configured', message: "Inky's read needs an Anthropic API key on the server (ANTHROPIC_API_KEY).", similar });
+
+    const cacheKey = `${externalId}|${question.toLowerCase()}`;
+    const cached = inkyAskCache.get(cacheKey);
+    if (cached && cached.signature === material.signature && cached.at > Date.now() - INKY_CACHE_MS && !req.body?.refresh) {
+      return res.json({ ok: true, read: cached.read, similar, cached: true, at: cached.at });
+    }
+
+    const stream = client.beta.messages.stream({
+      model: INKY_MODEL,
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: [{ type: 'text', text: INKY_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
+      output_config: { effort: INKY_EFFORT, format: { type: 'json_schema', schema: INKY_READ_SCHEMA } },
+      messages: [{
+        role: 'user',
+        content: `${material.text}\n\n${question ? `THE AGENT ASKS: ${question}` : 'The agent has not asked a specific question: give your read of the ticket, and leave "answer" empty.'}`
+      }]
+    });
+    const message = await stream.finalMessage();
+    if (message.stop_reason === 'refusal') {
+      return res.status(422).json({ ok: false, error: 'inky_refused', message: 'Inky could not answer this one.', similar });
+    }
+    const textBlock = (message.content || []).find(b => b.type === 'text');
+    let read;
+    try { read = JSON.parse(textBlock?.text || ''); }
+    catch (_) { return res.status(502).json({ ok: false, error: 'inky_bad_output', message: 'Inky gave an answer the board could not read. Try again.', similar }); }
+    // Only ticket numbers that were in the material: anything else is dropped.
+    const known = new Set(material.similar.map(s => String(s.ticketNumber)));
+    read.relatedTickets = (Array.isArray(read.relatedTickets) ? read.relatedTickets : []).filter(r => known.has(String(r.ticketNumber)));
+    const at = Date.now();
+    inkyAskCache.set(cacheKey, { signature: material.signature, read, at });
+    if (inkyAskCache.size > 500) inkyAskCache.delete(inkyAskCache.keys().next().value);
+    return res.json({ ok: true, read, similar, at });
+  } catch (error) {
+    const status = Number(error?.status) || 0;
+    console.error('[inky] ask failed:', status, String(error?.message || error).slice(0, 300));
+    const message = status === 401 ? "The server's Anthropic API key was refused." : status === 429 ? 'Inky is busy right now. Try again in a minute.' : 'Inky could not read this ticket right now.';
+    return res.status(502).json({ ok: false, error: 'inky_failed', message });
   }
 });
 
@@ -12176,6 +12356,18 @@ app.get('/api/audit/board', requireSupportOrAdmin, async (req, res) => {
       const ids = Object.entries(boardAuditMap(state, 'ticketArchived')).filter(([, v]) => v).map(([k]) => k);
       and.push(archived === 'only' ? { externalId: { in: ids } } : { OR: [{ externalId: null }, { externalId: { notIn: ids } }] });
     }
+    // Done by, and the event chips: only tickets with matching activity (in the
+    // period, when one is set). Without these the board listed every ticket.
+    const activityFiltered = !!auditCode(req.query.actor) || auditListParam(req.query.kinds).length > 0 || auditListParam(req.query.types).length > 0;
+    if (activityFiltered) {
+      const { eventWhere, commentWhere } = await auditStreamWheres(req);
+      const [eventTickets, commentTickets] = await Promise.all([
+        prisma.ticketEvent.groupBy({ by: ['ticketId'], where: eventWhere }),
+        commentWhere ? prisma.ticketComment.groupBy({ by: ['ticketId'], where: commentWhere }) : []
+      ]);
+      const ids = [...new Set([...eventTickets, ...commentTickets].map(r => r.ticketId))];
+      and.push({ id: { in: ids } });
+    }
     const stages = onlyStage ? [onlyStage] : AUDIT_STAGE_KEYS;
     const columns = {};
     await Promise.all(stages.map(async (stage) => {
@@ -14245,6 +14437,114 @@ async function auditBoardStateTransitions(before, after, req) {
   }
   return written;
 }
+
+/* Placeholder senders are not people and can never be spam senders.
+
+   Every manual ticket carries the same made-up sender, manual@ticket (feedback
+   tickets: feedback@board). Marking one manual ticket as spam put that address
+   on the spam-sender list, and the board then marked EVERY manual ticket as
+   spam - resolved ones included, which took them out of the KPIs. Addresses
+   like these are dropped from the list on every save, and the board refuses to
+   record them. */
+const PLACEHOLDER_SENDERS = new Set(['manual@ticket', 'feedback@board']);
+function isPlaceholderSender(email) {
+  const e = String(email || '').trim().toLowerCase();
+  if (!e || !e.includes('@')) return true;
+  if (PLACEHOLDER_SENDERS.has(e)) return true;
+  const domain = e.split('@')[1] || '';
+  return !/\.[a-z]{2,}$/.test(domain);
+}
+function stripPlaceholderSpamSenders(state) {
+  if (!state || !Array.isArray(state.spamSenders)) return 0;
+  const before = state.spamSenders.length;
+  state.spamSenders = state.spamSenders.filter(s => !isPlaceholderSender(s));
+  return before - state.spamSenders.length;
+}
+
+/* One-time repair of the manual tickets that the placeholder rule sent to spam.
+   Each goes back to the category it had before it became Spam, read from its
+   own history (TicketEvent), or Other when the history has none. Runs once,
+   at start-up, and records that it ran in data/repairs.json. */
+const REPAIRS_PATH = path.join(__dirname, 'data', 'repairs.json');
+function readRepairs() { try { return JSON.parse(fs.readFileSync(REPAIRS_PATH, 'utf8')) || {}; } catch (_) { return {}; } }
+function markRepair(name, info) {
+  const all = readRepairs();
+  all[name] = { at: new Date().toISOString(), ...info };
+  fs.mkdirSync(path.dirname(REPAIRS_PATH), { recursive: true });
+  fs.writeFileSync(REPAIRS_PATH, JSON.stringify(all, null, 2), 'utf8');
+}
+async function repairPlaceholderSpam({ force = false } = {}) {
+  const NAME = 'placeholder-spam-2026-12-16';
+  if (!force && readRepairs()[NAME]) return { skipped: true };
+  const state = safeReadState();
+  const removedSenders = stripPlaceholderSpamSenders(state);
+  if (removedSenders) {
+    fs.mkdirSync(path.dirname(DATA_PATH), { recursive: true });
+    fs.writeFileSync(DATA_PATH, JSON.stringify(state, null, 2), 'utf8');
+  }
+  const categories = asPlainMap(state.ticketCategory);
+  const clientEmail = asPlainMap(state.ticketClientEmail);
+  const ids = (Array.isArray(state.allTickets) ? state.allTickets : [])
+    .filter(t => t && t.id && categories[t.id] === 'Spam')
+    .filter(t => t.isManual || t.email?.isManual || isPlaceholderSender(clientEmail[t.id] || t.email?.sender))
+    .map(t => String(t.id));
+  // Rows already Spam in the database but no longer in the board state too.
+  const dbSpam = await prisma.ticket.findMany({
+    where: { category: { equals: 'Spam', mode: 'insensitive' }, OR: [{ senderEmail: { in: [...PLACEHOLDER_SENDERS] } }, { externalId: { startsWith: 'manual_' } }] },
+    select: { id: true, externalId: true, category: true }
+  });
+  const rows = await prisma.ticket.findMany({ where: { externalId: { in: ids } }, select: { id: true, externalId: true, category: true } });
+  const byExt = new Map([...rows, ...dbSpam].filter(r => r.externalId).map(r => [r.externalId, r]));
+  const allIds = [...new Set([...ids, ...byExt.keys()])];
+  const rowIds = [...byExt.values()].map(r => r.id);
+  const events = rowIds.length ? await prisma.ticketEvent.findMany({
+    where: { ticketId: { in: rowIds }, eventType: 'ticket_category_changed' },
+    select: { ticketId: true, oldValue: true, newValue: true, createdAt: true },
+    orderBy: { createdAt: 'asc' }
+  }) : [];
+  const isSpam = v => /^spam$/i.test(String(v || '').trim());
+  const previous = new Map();
+  for (const ev of events) {
+    // The last real category the ticket had before any change to Spam.
+    if (!isSpam(ev.newValue) && String(ev.newValue || '').trim()) previous.set(ev.ticketId, String(ev.newValue).trim());
+    if (isSpam(ev.newValue) && !isSpam(ev.oldValue) && String(ev.oldValue || '').trim()) previous.set(ev.ticketId, String(ev.oldValue).trim());
+  }
+  const now = Date.now();
+  const entries = [];
+  let fromHistory = 0;
+  for (const externalId of allIds) {
+    const row = byExt.get(externalId);
+    const restored = (row && previous.get(row.id)) || 'Other';
+    if (row && previous.get(row.id)) fromHistory++;
+    entries.push({ field: 'ticketCategory', id: externalId, value: restored });
+    entries.push({ field: 'ticketMetaTouchedAt', id: externalId, value: now });
+    if (row) {
+      const after = await prisma.ticket.update({ where: { id: row.id }, data: { category: restored } });
+      await auditTicketChanges({ ticketId: row.id, userId: null, before: row, after, fields: ['category'], fieldMetadata: { category: { actor: null, source: 'repair/placeholder-spam' } } });
+    }
+  }
+  if (entries.length) writeServerFieldsIntoState(entries);
+  // Open boards still hold the bad spam list in memory: make them reload.
+  if (entries.length || removedSenders) sseBroadcast('board_reload', { reason: 'spam_repair', actor: null });
+  const info = { restored: allIds.length, fromHistory, defaultedToOther: allIds.length - fromHistory, removedSenders };
+  markRepair(NAME, info);
+  console.log(`[repair] placeholder spam: ${JSON.stringify(info)}`);
+  return info;
+}
+app.post('/api/admin/repair/placeholder-spam', requireAuth, async (req, res) => {
+  if (!isAdminRole(req.session.role)) return res.status(403).json({ error: 'admin_required' });
+  try { return res.json({ ok: true, ...(await repairPlaceholderSpam({ force: true })) }); }
+  catch (error) { console.error('[repair] placeholder spam failed:', error); return res.status(500).json({ error: 'repair_failed' }); }
+});
+
+// Errors a board hit in the browser, written to the server log with who hit
+// them. Only the log: nothing is stored or shown.
+const clientErrorLimiter = rateLimit({ windowMs: 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
+app.post('/api/client-error', requireAuth, clientErrorLimiter, (req, res) => {
+  const clip = (v, n) => String(v || '').replace(/[\r\n]+/g, ' | ').slice(0, n);
+  console.warn(`[client-error] ${clip(req.session.username, 40)} (${clip(req.session.role, 20)}) in ${clip(req.body?.where, 60)}: ${clip(req.body?.message, 500)} :: ${clip(req.body?.stack, 1500)} :: ${clip(req.body?.ua, 200)}`);
+  res.json({ ok: true });
+});
 
 app.get('/api/state', requireAuth, async (req, res) => {
   try {
@@ -18621,6 +18921,8 @@ const server = app.listen(PORT, () => {
   refreshAgentRoster().then(loaded => {
     if (loaded) console.log(`Agent roster: ${SUPPORT_AGENT_CODES.size} support, ${CS_AGENT_CODES.size} CS (from users)`);
   });
+  // Once: manual tickets sent to spam by the manual@ticket sender rule go back.
+  setTimeout(() => { repairPlaceholderSpam().catch(error => console.error('[repair] placeholder spam failed:', error?.message || error)); }, 15000).unref?.();
   resetWaitingOnContactSlaOnce().catch((error) => {
     console.error('Waiting on Contact SLA reset failed:', error?.message || error);
   });
