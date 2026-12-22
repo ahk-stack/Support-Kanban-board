@@ -11248,14 +11248,17 @@ function inkyAskReadHtml(read,similar,question){
   const bySim=new Map((similar||[]).map(s=>[String(s.ticketNumber),s]));
   const conf={high:['good','Well supported'],medium:['warn','Partly supported'],low:['bad','Little to go on']}[read.confidence]||['','']
   const rel=(read.relatedTickets||[]).map(r=>{const s=bySim.get(String(r.ticketNumber));return`<div class="inky-sim"><div class="inky-sim-head"><button type="button" class="inky-link" data-inky-sim="${esc(s?.externalId||'')}">${esc(r.ticketNumber)}</button> ${esc(s?.subject||'')}</div><div class="inky-muted">${esc(r.howItHelps)}</div></div>`;}).join('');
-  return `${question&&read.answer?`<div class="inky-ask-sec inky-ask-answer"><h4>Your question</h4><div class="inky-muted">${esc(question)}</div><p>${esc(read.answer)}</p></div>`:''}
+  const srcs=(read.sources||[]).map(x=>`<li><span class="inky-muted">${esc(x.from)}:</span> ${esc(x.text)}</li>`).join('');
+  const tpls=(read.templates||[]).map((t,i)=>`<div class="inky-sim"><div class="inky-sim-head"><strong>${esc(t.name)}</strong> <button type="button" class="inky-link" data-inky-use-tpl="${i}">Use in reply</button></div><div class="inky-muted">${esc(String(t.body||'').slice(0,220))}${String(t.body||'').length>220?'…':''}</div></div>`).join('');
+  return `${question&&read.answer?`<div class="inky-ask-sec inky-ask-answer"><h4>Your question</h4><div class="inky-muted">${esc(question)}</div><p>${esc(read.answer)}</p>${srcs?`<ul class="inky-ask-list">${srcs}</ul>`:''}</div>`:''}
     <div class="inky-ask-sec"><h4>What's going on</h4><p>${esc(read.summary)}</p>${conf[1]?`<span class="inky-chip ${conf[0]}">${conf[1]}</span>`:''}</div>
     <div class="inky-ask-sec"><h4>The client wants</h4><p>${esc(read.clientWants)}</p></div>
     <div class="inky-ask-sec"><h4>Where it stands</h4><p>${esc(read.whereItStands)}</p></div>
     ${read.nextSteps?.length?`<div class="inky-ask-sec"><h4>Next steps</h4><ol class="inky-ask-list">${read.nextSteps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:''}
     ${read.missingInfo?.length?`<div class="inky-ask-sec"><h4>Still missing</h4>${inkyAskList(read.missingInfo)}</div>`:''}
     ${read.suggestedReply?`<div class="inky-ask-sec"><h4>Suggested reply</h4><pre class="inky-handover" id="inky-ask-reply">${esc(read.suggestedReply)}</pre><div class="inky-ask-actions"><button type="button" class="btn-out" data-inky-use-reply>Use in reply</button><button type="button" class="btn-out" data-inky-copy-reply>Copy</button></div></div>`:''}
-    ${rel?`<div class="inky-ask-sec"><h4>Past tickets that help</h4>${rel}</div>`:''}`;
+    ${rel?`<div class="inky-ask-sec"><h4>Past tickets that help</h4>${rel}</div>`:''}
+    ${tpls?`<div class="inky-ask-sec"><h4>Templates that fit</h4>${tpls}</div>`:''}`;
 }
 async function inkyAskFetch(id,question,refresh){
   const el=document.getElementById('inky-ask');
@@ -11271,12 +11274,13 @@ async function inkyAskFetch(id,question,refresh){
   }catch(_){data={ok:false,message:'Could not reach the server.'};}
   if(el._inkyToken!==token||el.dataset.ticket!==id)return;
   if(data?.ok&&data.read){
-    out.innerHTML=inkyAskReadHtml(data.read,data.similar,question)+`<div class="inky-ask-foot inky-muted">${data.cached?'From a few minutes ago · ':''}Written by Inky from this ticket's message, notes and history. Check it before sending. <button type="button" class="inky-link" data-inky-refresh>Refresh</button></div>`;
+    out.innerHTML=inkyAskReadHtml(data.read,data.similar,question)+`<div class="inky-ask-foot inky-muted">${data.cached?'From a few minutes ago · ':''}Worked out by Inky from the mail thread, notes, history, Jira and past tickets. Check it before sending. <button type="button" class="inky-link" data-inky-refresh>Refresh</button></div>`;
   }else{
     out.innerHTML=`<div class="inky-ask-sec"><p class="inky-muted">${esc(data?.message||'Inky could not read this ticket right now.')}</p>${data?.error==='inky_not_configured'||data?.error==='not_in_database'?'':'<button type="button" class="btn-out" data-inky-refresh>Try again</button>'}</div>`
       +(data?.similar?`<div class="inky-ask-sec"><h4>Similar tickets and how they were solved</h4>${inkyAskSimilarHtml(data.similar)}</div>`:'');
   }
   out.querySelectorAll('[data-inky-sim]').forEach(b=>b.addEventListener('click',()=>{const other=allTickets.find(x=>x.id===b.dataset.inkySim);if(other)openEmailModal(other);else showToast('That ticket is no longer on the board','warn');}));
+  out.querySelectorAll('[data-inky-use-tpl]').forEach(b=>b.addEventListener('click',()=>{const t=(data.read.templates||[])[Number(b.dataset.inkyUseTpl)];if(t)inkyAskUseReply(t.body);}));
   out.querySelector('[data-inky-use-reply]')?.addEventListener('click',()=>inkyAskUseReply(data.read.suggestedReply));
   out.querySelector('[data-inky-copy-reply]')?.addEventListener('click',()=>{navigator.clipboard?.writeText(data.read.suggestedReply).then(()=>showToast('Reply copied','ok'),()=>showToast('Could not copy','warn'));});
   out.querySelector('[data-inky-refresh]')?.addEventListener('click',()=>inkyAskFetch(id,question,true));
@@ -12943,7 +12947,7 @@ function processJiraReporterAlerts(issues){
         }
       });
       if(!prev.dueForTest&&snap.dueForTest){
-        if(createJiraAlert({ticketId,jiraKey:snap.key,recipient:snap.reporterTrigram,title:`${snap.key} is due for test`,message:`The linked Jira work is ready for testing and the support ticket moved to Due for test.`,kind:'due_for_test',status:snap.status,ts:Date.now()}))created++;
+        if(createJiraAlert({ticketId,jiraKey:snap.key,recipient:snap.reporterTrigram,title:`${snap.key} is due for test`,message:`The linked Jira work is ready for testing. Move the support ticket to Due for test when you start testing.`,kind:'due_for_test',status:snap.status,ts:Date.now()}))created++;
       }
     });
   });
@@ -14560,7 +14564,8 @@ async function refreshLinkedJiraIssues(force=false){
     if(good.length){
       try{
         processJiraReporterAlerts(good);
-        await applyJiraDrivenBoardUpdates(good);
+        // No automatic move to Due for test: it kept pulling tickets back out of
+        // the column an agent had put them in. The "due for test" alert remains.
       }catch(error){console.warn('Jira board updates failed:',error);}
     }
     if(force)renderActiveView();
@@ -25592,22 +25597,28 @@ card.querySelector('.btn-mention-mark')?.addEventListener('click',ev=>{ev.stopPr
 /* ---- Support ranking ---------------------------------------------------------
    Who resolved the most tickets over a span of months, with their SLA met %
    and the SLA of the Jira tickets they opened. Admin only (the server says so
-   too). The span defaults to the four-month period we are in - July-October,
-   November-February, March-June - and the arrows step a period at a time;
+   too). The span defaults to the season we are in - October-April, then
+   May-September - and the arrows step a season at a time;
    Edit picks any months. Clicking an agent lists the tickets they resolved. */
-const RANKING_ANCHOR_MONTH=6; // July
+const RANKING_SEASONS=[{start:9,len:7},{start:4,len:5}]; // Oct-Apr, May-Sep
 const rankingState={from:'',to:'',data:null,agent:null,detail:null,filter:'all',tab:'tickets',loading:0};
 const rkMonthKey=(y,m)=>{const d=new Date(y,m,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
 const rkParse=k=>{const [y,m]=String(k).split('-').map(Number);return{y,m:m-1};};
 const rkMonthLabel=k=>{const {y,m}=rkParse(k);return new Date(y,m,1).toLocaleDateString('en-GB',{month:'short',year:'numeric'});};
 function rkPeriodOf(date){
   const idx=date.getFullYear()*12+date.getMonth();
-  const start=idx-(((idx-RANKING_ANCHOR_MONTH)%4)+4)%4;
-  return{from:rkMonthKey(Math.floor(start/12),start%12),to:rkMonthKey(Math.floor((start+3)/12),(start+3)%12)};
+  for(let y=date.getFullYear()-1;y<=date.getFullYear();y++){
+    for(const se of RANKING_SEASONS){
+      const start=y*12+se.start;
+      if(idx>=start&&idx<start+se.len)return{from:rkMonthKey(Math.floor(start/12),start%12),to:rkMonthKey(Math.floor((start+se.len-1)/12),(start+se.len-1)%12)};
+    }
+  }
+  return{from:rkMonthKey(date.getFullYear(),date.getMonth()),to:rkMonthKey(date.getFullYear(),date.getMonth())};
 }
 function rkShift(step){
-  const {y,m}=rkParse(rankingState.from);
-  const p=rkPeriodOf(new Date(y,m+step*4,1));
+  // Step from the edge of the current span, so a custom span also moves to a neighbouring season.
+  const edge=step<0?rkParse(rankingState.from):rkParse(rankingState.to);
+  const p=rkPeriodOf(new Date(edge.y,edge.m+(step<0?-1:1),1));
   rankingState.from=p.from;rankingState.to=p.to;
 }
 function rkPctClass(v){return v===null||v===undefined?'':v>=90?'rk-good':v>=75?'rk-mid':'rk-bad';}
@@ -25621,7 +25632,7 @@ function ensureRankingModal(){
   bg.className='rk-bg';bg.id='ranking-modal';
   bg.innerHTML='<div class="rk" role="dialog" aria-modal="true" aria-labelledby="rk-title-text">'
     +'<div class="rk-head"><span class="rk-trophy" aria-hidden="true">&#127942;</span><div class="rk-title"><b id="rk-title-text">Support ranking</b><small id="rk-sub">Resolved tickets, SLA met and Jira SLA</small></div><button class="rk-x" type="button" id="rk-close" aria-label="Close">&#10005;</button></div>'
-    +'<div class="rk-period"><button class="rk-btn icon" type="button" id="rk-prev" title="Previous four months" aria-label="Previous period">&#8249;</button><span class="rk-range" id="rk-range"></span><button class="rk-btn icon" type="button" id="rk-next" title="Next four months" aria-label="Next period">&#8250;</button><span style="flex:1"></span><button class="rk-btn" type="button" id="rk-now">This period</button><button class="rk-btn" type="button" id="rk-edit-btn" aria-pressed="false">&#9998; Edit months</button></div>'
+    +'<div class="rk-period"><button class="rk-btn icon" type="button" id="rk-prev" title="Previous season" aria-label="Previous period">&#8249;</button><span class="rk-range" id="rk-range"></span><button class="rk-btn icon" type="button" id="rk-next" title="Next season" aria-label="Next period">&#8250;</button><span style="flex:1"></span><button class="rk-btn" type="button" id="rk-now">This season</button><button class="rk-btn" type="button" id="rk-edit-btn" aria-pressed="false">&#9998; Edit months</button></div>'
     +'<div class="rk-edit" id="rk-edit"><label>From <input type="month" id="rk-from"></label><label>To <input type="month" id="rk-to"></label><button class="rk-btn primary" type="button" id="rk-apply">Apply</button><span id="rk-edit-err" style="color:var(--danger);font-size:12px;font-weight:700"></span></div>'
     +'<div id="rk-content" style="display:flex;flex-direction:column;min-height:0;flex:1"></div>'
     +'</div>';

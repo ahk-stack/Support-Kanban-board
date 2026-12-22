@@ -9891,125 +9891,100 @@ app.get('/api/tickets/:externalId/similar', requireAuth, async (req, res) => {
 
 // --- Ask Inky ----------------------------------------------------------------
 //
-// Inky's read of one ticket, written by Claude from what the board actually
-// holds: the client's message, the notes, the ticket's history, similar past
-// tickets with how they were solved, and the reply templates. No keyword
-// scores and nothing invented - when the material does not say, the answer
-// says so. Needs ANTHROPIC_API_KEY on the server; without it the panel still
-// shows the similar tickets and templates, and says why there is no read.
-const INKY_MODEL = String(process.env.INKY_MODEL || 'claude-opus-5-5').trim();
-const INKY_EFFORT = String(process.env.INKY_EFFORT || 'low').trim();
-const INKY_CACHE_MS = 30 * 60 * 1000;
+// Inky's read of one ticket, worked out on this server with no AI service and
+// nothing to pay for (see inky-local.js). It reads what the board actually
+// holds: the whole mail thread from the support mailbox, the notes, the
+// ticket's history, the linked Jira issue's live status, similar past tickets
+// with how they were solved, and the reply templates. Facts are pulled out with
+// patterns, the client's request is found by scoring sentences, and plain rules
+// turn status, timing and topic into next steps. Nothing is invented: what is
+// not in that material is reported as not found.
+const inkyLocal = require('./inky-local');
+const INKY_CACHE_MS = 10 * 60 * 1000;
 const inkyAskCache = new Map();
-const inkyAskLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
+const inkyAskLimiter = rateLimit({ windowMs: 60 * 1000, max: 40, standardHeaders: true, legacyHeaders: false });
 
-const INKY_SYSTEM_PROMPT = `You are Inky, the assistant built into the Quinta support board. Quinta sells hotel software (Velma, the AI guest assistant; Q-Data, the hotel knowledge base; Q-Connect integrations with PMS and booking engines; Q-SEO; Q-Mail; Q-Voice and others). Support agents and customer-success managers open a ticket and ask you for a read.
-
-Work only from the material you are given: the ticket, its notes, its history, similar past tickets and the reply templates. Do not invent facts, names, dates, prices, settings or past events. When the material does not say something, say that plainly ("The ticket doesn't say which PMS they use") instead of guessing. Similar tickets are only useful when they are genuinely about the same problem; skip ones that merely share a word or a company.
-
-Be concrete and brief. Agents read this in a side panel between other tickets: short sentences, no filler, no restating the question. Next steps are actions an agent can take now, in order. A suggested reply is written to the client, in the language the client wrote in, polite and specific, signed off without a name; leave it empty when the next move is internal and nothing should be sent yet. Never put internal notes, ticket numbers of other clients or agent names into the client reply.`;
-
-const INKY_READ_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['summary', 'clientWants', 'whereItStands', 'nextSteps', 'missingInfo', 'suggestedReply', 'relatedTickets', 'answer', 'confidence'],
-  properties: {
-    summary: { type: 'string', description: 'Two or three sentences: what this ticket is about.' },
-    clientWants: { type: 'string', description: 'What the client is asking for, in one sentence.' },
-    whereItStands: { type: 'string', description: 'Where it stands now and who is waiting on whom, from the notes and history.' },
-    nextSteps: { type: 'array', items: { type: 'string' }, description: 'Concrete actions, in order. At most five.' },
-    missingInfo: { type: 'array', items: { type: 'string' }, description: 'Information still needed from the client or a colleague. Empty when nothing is missing.' },
-    suggestedReply: { type: 'string', description: 'A reply to the client in their language, or empty when nothing should be sent yet.' },
-    relatedTickets: {
-      type: 'array',
-      items: {
-        type: 'object', additionalProperties: false, required: ['ticketNumber', 'howItHelps'],
-        properties: { ticketNumber: { type: 'string' }, howItHelps: { type: 'string' } }
-      },
-      description: 'Only similar tickets from the material that genuinely help, with what to reuse from them.'
-    },
-    answer: { type: 'string', description: "The answer to the agent's question, or empty when there is no question." },
-    confidence: { type: 'string', enum: ['high', 'medium', 'low'], description: 'How well the material supports this read.' }
+async function inkyThread(ticket, req) {
+  const raw = (ticket.emailRaw && typeof ticket.emailRaw === 'object') ? ticket.emailRaw : {};
+  const conversationId = String(raw.conversationId || '').trim();
+  if (!conversationId) return [];
+  try {
+    const select = '$select=id,subject,bodyPreview,body,from,toRecipients,ccRecipients,receivedDateTime,sentDateTime,webLink,isDraft,hasAttachments,conversationId';
+    const filter = `$filter=conversationId eq '${conversationId.replace(/'/g, "''")}'`;
+    const data = await graphGetResilient(`/users/${encodeURIComponent(SUPPORT_MAILBOX)}/messages?${filter}&${select}&$orderby=receivedDateTime asc&$top=50`, req);
+    const clientEmail = String(ticket.senderEmail || '').toLowerCase();
+    return shapeThreadMessages(data?.value).map(m => {
+      const from = String(m.from || '').toLowerCase();
+      // Ours: the support mailbox or any address on our own domain. Everything else is the client's side.
+      const ours = from === SUPPORT_MAILBOX || /@quinta\.im$|@quicktext\.im$/.test(from);
+      return {
+        from, fromName: m.fromName, at: m.receivedDateTime ? new Date(m.receivedDateTime).getTime() : 0,
+        text: m.bodyType === 'html' ? inkyLocal.htmlToText(m.body) : String(m.body || ''),
+        fromClient: !ours
+      };
+    });
+  } catch (error) {
+    console.warn('[inky] thread fetch failed:', String(error?.message || error).slice(0, 200));
+    return [];
   }
-};
-
-let inkyClient = null;
-let inkyClientKey = null;
-function getInkyClient() {
-  const apiKey = String(process.env.INKY_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY || '').trim();
-  if (!apiKey) return null;
-  if (!inkyClient || inkyClientKey !== apiKey) {
-    inkyClient = new Anthropic({ apiKey, maxRetries: 2 });
-    inkyClientKey = apiKey;
-  }
-  return inkyClient;
 }
 
-function inkyClip(text, max) {
-  const s = String(text || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
-  return s.length > max ? `${s.slice(0, max)}\n[... cut, ${s.length - max} more characters]` : s;
+async function inkyJiraStatus(key) {
+  if (!key) return null;
+  try {
+    const jira = await getJiraConfig();
+    if (!jira.connected) return { key, status: '' };
+    const issue = await jiraFetchIssue(jira, key);
+    return { key, status: issue?.status || '' };
+  } catch (_) { return { key, status: '' }; }
 }
 
-async function buildInkyMaterial(externalId) {
+async function buildInkyMaterial(externalId, req) {
   const ticket = await prisma.ticket.findUnique({
     where: { externalId },
     select: {
       ...INSIGHT_TICKET_SELECT, senderName: true, jiraTicketKey: true, velmaBugId: true, body: true,
-      emailBody: true, emailBodyType: true, emailBodyMessageId: true, slaResetAt: true, source: true
+      emailBody: true, emailBodyType: true, emailBodyMessageId: true, emailRaw: true, slaResetAt: true, source: true
     }
   });
   if (!ticket) return null;
   const state = safeReadState();
-  const boardNotes = (asPlainMap(state.ticketComments)[externalId] || [])
+  const notes = (asPlainMap(state.ticketComments)[externalId] || [])
     .filter(n => n && String(n.text || '').trim())
-    .slice(-30);
+    .slice(-40)
+    .map(n => ({ author: n.author || '', text: String(n.text || ''), ts: Number(n.ts) || 0, auto: !!n.auto }));
   const events = await prisma.ticketEvent.findMany({
     where: { ticketId: ticket.id },
     select: { eventType: true, oldValue: true, newValue: true, createdAt: true, user: { select: { username: true } } },
     orderBy: { createdAt: 'asc' },
-    take: 200
+    take: 300
   });
   const history = dedupeTicketEvents(events.map(e => ({ ...e, ticketId: ticket.id })))
-    .filter(e => /status|assignedAgent|csAgent|priority|jira/i.test(e.eventType))
-    .slice(-25)
-    .map(e => `${new Date(e.createdAt).toISOString().slice(0, 16).replace('T', ' ')} ${e.eventType.replace(/^ticket_|_changed$/g, '')}: ${e.oldValue || '-'} -> ${e.newValue || '-'}${e.user?.username ? ` (by ${String(e.user.username).toUpperCase()})` : ''}`);
+    .map(e => ({ at: new Date(e.createdAt).getTime(), type: String(e.eventType || ''), from: e.oldValue, to: e.newValue, by: e.user?.username ? String(e.user.username).toUpperCase() : null }));
   const message = ticket.emailBody
-    ? (String(ticket.emailBodyType || '').toLowerCase() === 'html' ? stripHtml(ticket.emailBody) : ticket.emailBody)
+    ? (String(ticket.emailBodyType || '').toLowerCase() === 'html' ? inkyLocal.htmlToText(ticket.emailBody) : ticket.emailBody)
     : (ticket.body || '');
-  const similar = await findSimilarTickets(externalId, 5).catch(() => []);
-  const templates = await prisma.template.findMany({ orderBy: { updatedAt: 'desc' }, select: { id: true, name: true, body: true }, take: 40 }).catch(() => []);
-  const signature = [ticket.updatedAt?.getTime?.() || 0, ticket.emailBodyMessageId || '', boardNotes.length, boardNotes[boardNotes.length - 1]?.ts || '', events.length].join('|');
-
-  const parts = [
-    `TICKET ${ticketNumberOf(ticket) || ''}`,
-    `Subject: ${ticket.subject || '(no subject)'}`,
-    `From: ${ticket.senderName || ''} <${ticket.senderEmail || 'unknown'}> - company: ${ticket.companyName || 'unknown'}`,
-    `Status: ${ticket.status} - priority: ${ticket.priority} - category: ${ticket.category || 'none'}`,
-    `Support agent: ${ticket.assignedAgent || 'unassigned'} - CS owner: ${ticket.csAgent || 'none'}`,
-    `Opened: ${ticket.createdAt?.toISOString?.() || '?'}${ticket.slaResetAt ? ` - last client reply: ${ticket.slaResetAt.toISOString()}` : ''}${ticket.resolvedAt ? ` - resolved: ${ticket.resolvedAt.toISOString()}` : ''}`,
-    ticket.jiraTicketKey ? `Linked Jira issue: ${ticket.jiraTicketKey}` : null,
-    ticket.velmaBugId ? 'Linked to a Velma bug in the bug sheet.' : null,
-    '',
-    'LATEST MESSAGE IN THE THREAD:',
-    inkyClip(message, 12000) || '(no message text stored)',
-    '',
-    'NOTES ON THE TICKET (oldest first):',
-    boardNotes.length
-      ? boardNotes.map(n => `- ${n.ts ? new Date(n.ts).toISOString().slice(0, 16).replace('T', ' ') : ''} ${n.author || '?'}${n.auto ? ' (automatic)' : ''}: ${inkyClip(n.text, 1200)}`).join('\n')
-      : '(no notes)',
-    '',
-    'HISTORY:',
-    history.length ? history.join('\n') : '(no recorded changes)',
-    '',
-    'SIMILAR PAST TICKETS:',
-    similar.length
-      ? similar.map(s => `- ${s.ticketNumber} [${s.status === 'res' ? 'resolved' : 'open'}] "${s.subject}" - ${s.company} (${s.why.join(', ')})${s.lastNote ? `\n  last note by ${s.lastNote.by}: ${inkyClip(s.lastNote.text, 600)}` : ''}`).join('\n')
-      : '(none found)',
-    '',
-    'REPLY TEMPLATES (name: start of text):',
-    templates.length ? templates.map(t => `- ${t.name}: ${inkyClip(t.body, 300).replace(/\n+/g, ' ')}`).join('\n') : '(none)'
-  ].filter(line => line !== null);
-  return { ticket, similar, templates, signature, text: parts.join('\n') };
+  const [thread, similar, templates, jira] = await Promise.all([
+    inkyThread(ticket, req),
+    findSimilarTickets(externalId, 6).catch(() => []),
+    prisma.template.findMany({ orderBy: { updatedAt: 'desc' }, select: { id: true, name: true, body: true }, take: 200 }).catch(() => []),
+    inkyJiraStatus(ticket.jiraTicketKey)
+  ]);
+  const signature = [ticket.updatedAt?.getTime?.() || 0, ticket.emailBodyMessageId || '', notes.length, notes[notes.length - 1]?.ts || '', events.length, thread.length, jira?.status || ''].join('|');
+  return {
+    signature,
+    similar: similar || [],
+    material: {
+      ticket: {
+        subject: ticket.subject, senderName: ticket.senderName, senderEmail: ticket.senderEmail, companyName: ticket.companyName,
+        status: ticket.status, priority: ticket.priority, category: ticket.category, assignedAgent: ticket.assignedAgent, csAgent: ticket.csAgent,
+        createdAt: ticket.createdAt, resolvedAt: ticket.resolvedAt, slaResetAt: ticket.slaResetAt, jiraTicketKey: ticket.jiraTicketKey, ticketNumber: ticketNumberOf(ticket)
+      },
+      thread, message, notes, history, jira, similar: similar || [],
+      templates: templates.map(t => ({ id: t.id, name: t.name, body: String(t.body || '') })),
+      now: Date.now()
+    }
+  };
 }
 
 app.post('/api/tickets/:externalId/inky', requireAuth, inkyAskLimiter, async (req, res) => {
@@ -10017,50 +9992,22 @@ app.post('/api/tickets/:externalId/inky', requireAuth, inkyAskLimiter, async (re
   if (!externalId) return res.status(400).json({ error: 'missing_ticket' });
   const question = String(req.body?.question || '').trim().slice(0, 1000);
   try {
-    const material = await buildInkyMaterial(externalId);
-    if (!material) return res.json({ ok: false, error: 'not_in_database', message: 'This ticket is not saved yet. Try again in a few seconds.' });
-    const similar = material.similar.map(s => ({ ticketNumber: s.ticketNumber, externalId: s.externalId, subject: s.subject, company: s.company, status: s.status, agent: s.agent, why: s.why, lastNote: s.lastNote }));
-    const client = getInkyClient();
-    if (!client) return res.json({ ok: false, error: 'inky_not_configured', message: "Inky's read needs an Anthropic API key on the server (ANTHROPIC_API_KEY).", similar });
-
+    const built = await buildInkyMaterial(externalId, req);
+    if (!built) return res.json({ ok: false, error: 'not_in_database', message: 'This ticket is not saved yet. Try again in a few seconds.' });
+    const similar = built.similar.map(s => ({ ticketNumber: s.ticketNumber, externalId: s.externalId, subject: s.subject, company: s.company, status: s.status, agent: s.agent, why: s.why, lastNote: s.lastNote }));
     const cacheKey = `${externalId}|${question.toLowerCase()}`;
     const cached = inkyAskCache.get(cacheKey);
-    if (cached && cached.signature === material.signature && cached.at > Date.now() - INKY_CACHE_MS && !req.body?.refresh) {
+    if (cached && cached.signature === built.signature && cached.at > Date.now() - INKY_CACHE_MS && !req.body?.refresh) {
       return res.json({ ok: true, read: cached.read, similar, cached: true, at: cached.at });
     }
-
-    const stream = client.beta.messages.stream({
-      model: INKY_MODEL,
-      max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: [{ type: 'text', text: INKY_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
-      output_config: { effort: INKY_EFFORT, format: { type: 'json_schema', schema: INKY_READ_SCHEMA } },
-      messages: [{
-        role: 'user',
-        content: `${material.text}\n\n${question ? `THE AGENT ASKS: ${question}` : 'The agent has not asked a specific question: give your read of the ticket, and leave "answer" empty.'}`
-      }]
-    });
-    const message = await stream.finalMessage();
-    if (message.stop_reason === 'refusal') {
-      return res.status(422).json({ ok: false, error: 'inky_refused', message: 'Inky could not answer this one.', similar });
-    }
-    const textBlock = (message.content || []).find(b => b.type === 'text');
-    let read;
-    try { read = JSON.parse(textBlock?.text || ''); }
-    catch (_) { return res.status(502).json({ ok: false, error: 'inky_bad_output', message: 'Inky gave an answer the board could not read. Try again.', similar }); }
-    // Only ticket numbers that were in the material: anything else is dropped.
-    const known = new Set(material.similar.map(s => String(s.ticketNumber)));
-    read.relatedTickets = (Array.isArray(read.relatedTickets) ? read.relatedTickets : []).filter(r => known.has(String(r.ticketNumber)));
+    const read = inkyLocal.analyze(built.material, question);
     const at = Date.now();
-    inkyAskCache.set(cacheKey, { signature: material.signature, read, at });
+    inkyAskCache.set(cacheKey, { signature: built.signature, read, at });
     if (inkyAskCache.size > 500) inkyAskCache.delete(inkyAskCache.keys().next().value);
     return res.json({ ok: true, read, similar, at });
   } catch (error) {
-    const status = Number(error?.status) || 0;
-    console.error('[inky] ask failed:', status, String(error?.message || error).slice(0, 300));
-    const message = status === 401 ? "The server's Anthropic API key was refused." : status === 429 ? 'Inky is busy right now. Try again in a minute.' : 'Inky could not read this ticket right now.';
-    return res.status(502).json({ ok: false, error: 'inky_failed', message });
+    console.error('[inky] read failed:', String(error?.stack || error).slice(0, 400));
+    return res.status(500).json({ ok: false, error: 'inky_failed', message: 'Inky could not read this ticket right now.' });
   }
 });
 
