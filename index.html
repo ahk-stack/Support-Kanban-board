@@ -9436,6 +9436,12 @@ body > header :focus-visible,
   #email-modal > .inky-ask.inky-panel, #email-modal > .inky-ask.inky-panel.ip-closing { animation: none; }
 }
 </style>
+<style id="kpi-custom-range-style">
+.kpi-custom-range{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kpi-custom-range[hidden]{display:none}
+.kpi-custom-range label{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--legacy-555)}
+.kpi-custom-range input{max-width:150px;padding:4px 6px}
+</style>
 </head>
 <body>
 <header>
@@ -9880,6 +9886,11 @@ body > header :focus-visible,
       <!-- Options are rendered from KPI_RANGES at startup, so this list and
            the bounds that back it cannot drift apart. -->
       <select class="filter-sel" id="kpi-time-filter" style="max-width:210px;"></select>
+      <span id="kpi-custom-range" class="kpi-custom-range" hidden>
+        <label>From <input type="date" class="filter-sel" id="kpi-custom-from"></label>
+        <label>To <input type="date" class="filter-sel" id="kpi-custom-to"></label>
+        <label title="Fill From and To with one whole month">Month <input type="month" class="filter-sel" id="kpi-custom-month"></label>
+      </span>
       <label for="kpi-team-filter" style="font-size:14px;color:var(--legacy-555);">Team</label>
       <select class="filter-sel" id="kpi-team-filter" style="max-width:170px;">
         <option value="all">All CS & Support</option>
@@ -12287,6 +12298,12 @@ let dataHygieneReport=null;
 let dataHygieneLoading=false;
 let dataHygieneError='';
 let kpiTimeFilter='today';
+// The Custom range: From and To as YYYY-MM-DD, both days included.
+const kpiDayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let kpiCustomFrom=kpiDayKey(new Date(new Date().getFullYear(),new Date().getMonth(),1));
+let kpiCustomTo=kpiDayKey(new Date());
+// What every KPI request adds for the range: from / to only for Custom.
+function kpiRangeParams(){return kpiTimeFilter==='custom'?{range:'custom',from:kpiCustomFrom,to:kpiCustomTo}:{range:kpiTimeFilter};}
 let kpiTeamFilter='all';
 let kpiAgentFilter='all';
 let activeTicketNumber='';
@@ -14217,6 +14234,8 @@ function saveLastWorkspaceSession(mode){
       sortDesc,
       supportOnlyMine,
       kpiTimeFilter,
+      kpiCustomFrom,
+      kpiCustomTo,
       kpiTeamFilter,
       kpiAgentFilter,
       savedAt:Date.now()
@@ -14248,6 +14267,8 @@ function restoreLastWorkspaceSession(){
   // range the dashboard no longer offers, and leaving it in place showed one
   // period's figures under another period's heading.
   if(typeof session?.kpiTimeFilter==='string')kpiTimeFilter=normalizeKpiRange(session.kpiTimeFilter);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(session?.kpiCustomFrom||''))kpiCustomFrom=session.kpiCustomFrom;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(session?.kpiCustomTo||''))kpiCustomTo=session.kpiCustomTo;
   if(typeof session?.kpiTeamFilter==='string')kpiTeamFilter=session.kpiTeamFilter;
   if(typeof session?.kpiAgentFilter==='string')kpiAgentFilter=session.kpiAgentFilter;
   applyRestoredWorkspaceControls();
@@ -16277,7 +16298,7 @@ async function loadKpiJiraSection(){
   if(!kpiJiraSectionVisible()){section.hidden=true;return;}
   section.hidden=false;
   const agent=currentUserIsAdmin()?(kpiAgentFilter||'all'):'all';
-  const params=new URLSearchParams({range:kpiTimeFilter,agent,tzOffset:slaZoneTzOffset()});
+  const params=new URLSearchParams({...kpiRangeParams(),agent,tzOffset:slaZoneTzOffset()});
   const key=params.toString();
   // The same range asked again within two minutes reuses what is on screen,
   // and a range that just failed is not asked again on every board update.
@@ -17946,7 +17967,9 @@ const KPI_RANGES=[
   {key:'this_quarter',label:'This quarter'},
   {key:'last_quarter',label:'Last quarter'},
   // The whole life of the board, from the day it went live.
-  {key:'since_launch',label:'Since launch'}
+  {key:'since_launch',label:'Since launch'},
+  // Any span of days, picked with the From / To boxes next to the dropdown.
+  {key:'custom',label:'Custom dates…'}
 ];
 const KPI_RANGE_LABELS=Object.fromEntries(KPI_RANGES.map(r=>[r.key,r.label]));
 // Ranges this build no longer offers, mapped to the nearest one it does, so a
@@ -18024,6 +18047,11 @@ function getKpiBounds(key){
     // The launch date comes from the server (the first ticket it holds); until
     // the first KPI load has said, the epoch gives the same answer.
     case 'since_launch':return{start:kpiLaunchAtMs?startOfDayMs(new Date(kpiLaunchAtMs)):0,end:nowMs};
+    case 'custom':{
+      const [fy,fm,fd]=kpiCustomFrom.split('-').map(Number),[ty,tm,td]=kpiCustomTo.split('-').map(Number);
+      const start=new Date(fy,fm-1,fd).getTime(),end=Math.min(new Date(ty,tm-1,td+1).getTime()-1,nowMs);
+      return start<=end?{start,end}:{start:monthStart,end:nowMs};
+    }
     default:return{start:dayStart,end:nowMs};
   }
 }
@@ -18224,7 +18252,7 @@ async function openKpiDrilldown(key){
   const requestId=++kpiDrilldownRequestSeq;
   showKpiTicketsPopup(entry.title,[],{loading:true});
   try{
-    const params=new URLSearchParams({category:entry.category,range:kpiTimeFilter,team:kpiTeamFilter,agent:kpiAgentFilter,company:activeCompany||'all',jiraOnly:activeJira?'true':'false',tzOffset:slaZoneTzOffset()});
+    const params=new URLSearchParams({category:entry.category,...kpiRangeParams(),team:kpiTeamFilter,agent:kpiAgentFilter,company:activeCompany||'all',jiraOnly:activeJira?'true':'false',tzOffset:slaZoneTzOffset()});
     const res=await fetch('/api/tickets/kpis/drilldown?'+params.toString(),{credentials:'include'});
     const data=await res.json().catch(()=>({}));
     if(!res.ok)throw new Error(data?.error||'drilldown_fetch_failed');
@@ -18275,11 +18303,11 @@ async function renderKpiView(opts){
   const agentFilterEl=document.getElementById('kpi-agent-filter');
   const teamFilterEl=document.getElementById('kpi-team-filter');
   populateKpiRangeOptions();
-  document.getElementById('kpi-time-filter').value=kpiTimeFilter;
+  document.getElementById('kpi-time-filter').value=kpiTimeFilter;if(typeof syncKpiCustomRange==='function')syncKpiCustomRange();
   document.getElementById('kpi-team-filter').value=kpiTeamFilter;
   // Only announce loading on the first pull - a timed refresh that blanked the
   // header every 45 seconds would read as the dashboard breaking.
-  const params=new URLSearchParams({range:kpiTimeFilter,team:kpiTeamFilter,agent:kpiAgentFilter,company:activeCompany||'all',jiraOnly:activeJira?'true':'false',tzOffset:slaZoneTzOffset()});
+  const params=new URLSearchParams({...kpiRangeParams(),team:kpiTeamFilter,agent:kpiAgentFilter,company:activeCompany||'all',jiraOnly:activeJira?'true':'false',tzOffset:slaZoneTzOffset()});
   // The figures on screen stand until the next checkpoint: a board patch or a
   // return to this view does not pull again unless a filter changed.
   // Not tied to the checkpoint caching below: it has its own key and freshness.
@@ -18479,7 +18507,7 @@ function renderKpiViewLocal(){
   }
 
   populateKpiRangeOptions();
-  document.getElementById('kpi-time-filter').value=kpiTimeFilter;
+  document.getElementById('kpi-time-filter').value=kpiTimeFilter;if(typeof syncKpiCustomRange==='function')syncKpiCustomRange();
   document.getElementById('kpi-team-filter').value=kpiTeamFilter;
   const teamLabel=kpiTeamFilter==='cs'?'CS only':(kpiTeamFilter==='support'?'Support only':'All CS & Support');
   const agentLabel=kpiAgentFilter==='all'?'All CS & Support':kpiAgentFilter;
@@ -18966,7 +18994,33 @@ document.getElementById('kpi-day-report-copy').addEventListener('click',()=>{
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&viewMode==='kpi')void renderKpiView();
 });
-document.getElementById('kpi-time-filter').addEventListener('change',e=>{kpiTimeFilter=normalizeKpiRange(e.target.value);saveLastWorkspaceSession();if(viewMode==='kpi')renderKpiView();});
+document.getElementById('kpi-time-filter').addEventListener('change',e=>{kpiTimeFilter=normalizeKpiRange(e.target.value);syncKpiCustomRange();saveLastWorkspaceSession();if(viewMode==='kpi')renderKpiView();});
+function syncKpiCustomRange(){
+  const box=document.getElementById('kpi-custom-range');if(!box)return;
+  box.hidden=kpiTimeFilter!=='custom';
+  const f=document.getElementById('kpi-custom-from'),t=document.getElementById('kpi-custom-to'),m=document.getElementById('kpi-custom-month');
+  const today=kpiDayKey(new Date());
+  f.value=kpiCustomFrom;t.value=kpiCustomTo;f.max=today;t.max=today;t.min=kpiCustomFrom;
+  // The month box shows a month only while From / To are exactly that month.
+  const [y,mo]=kpiCustomFrom.split('-').map(Number);
+  const whole=kpiCustomFrom.endsWith('-01')&&(kpiCustomTo===kpiDayKey(new Date(y,mo,0))||(kpiCustomTo===today&&today.slice(0,7)===kpiCustomFrom.slice(0,7)));
+  m.value=whole?kpiCustomFrom.slice(0,7):'';
+}
+function applyKpiCustomRange(from,to){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to))return;
+  const today=kpiDayKey(new Date());
+  if(to>today)to=today;
+  if(from>to){showToast('From has to be on or before To','warn');syncKpiCustomRange();return;}
+  kpiCustomFrom=from;kpiCustomTo=to;syncKpiCustomRange();saveLastWorkspaceSession();if(viewMode==='kpi')renderKpiView();
+}
+document.getElementById('kpi-custom-from')?.addEventListener('change',e=>applyKpiCustomRange(e.target.value,kpiCustomTo));
+document.getElementById('kpi-custom-to')?.addEventListener('change',e=>applyKpiCustomRange(kpiCustomFrom,e.target.value));
+document.getElementById('kpi-custom-month')?.addEventListener('change',e=>{
+  const v=e.target.value;if(!/^\d{4}-\d{2}$/.test(v))return;
+  const [y,mo]=v.split('-').map(Number);
+  applyKpiCustomRange(v+'-01',kpiDayKey(new Date(y,mo,0)));
+});
+syncKpiCustomRange();
 document.getElementById('kpi-team-filter').addEventListener('change',e=>{kpiTeamFilter=e.target.value||'all';kpiAgentFilter='all';saveLastWorkspaceSession();if(viewMode==='kpi')renderKpiView();});
 document.getElementById('kpi-agent-filter').addEventListener('change',e=>{kpiAgentFilter=e.target.value||'all';saveLastWorkspaceSession();if(viewMode==='kpi')renderKpiView();});
 document.getElementById('jira-filter-btn').addEventListener('click',()=>{activeJira=!activeJira;saveLastWorkspaceSession();updateJiraBadge();if(viewMode==='kpi')renderKpiView();else renderBoard();});

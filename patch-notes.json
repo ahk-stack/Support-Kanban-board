@@ -1,6 +1,14 @@
 {
   "patches": [
     {
+      "date": "2026-12-24",
+      "title": "Custom Dates",
+      "notes": [
+        { "type": "new", "text": "The KPI dashboard has a Custom dates range: pick any From and To day, or choose a month to see that whole month." },
+        { "type": "fixed", "text": "The workload-by-status chart now counts every ticket each person has open right now, matching the board, instead of only tickets that arrived in the selected range." }
+      ]
+    },
+    {
       "date": "2026-12-18",
       "title": "Your Call",
       "notes": [

@@ -886,7 +886,7 @@ function startOfLocalDay(date = new Date()) {
 
    Weeks start Monday: `(day + 6) % 7` turns JS's Sunday-is-0 into a
    Monday-is-0 offset. */
-const KPI_RANGE_KEYS = ['today', 'this_week', 'last_week', 'this_month', 'last_month', 'this_quarter', 'last_quarter', 'since_launch'];
+const KPI_RANGE_KEYS = ['today', 'this_week', 'last_week', 'this_month', 'last_month', 'this_quarter', 'last_quarter', 'since_launch', 'custom'];
 // Aliases kept so an older client, or a session that stored one of the ranges
 // this list replaced, still resolves to a real period instead of silently
 // reading as Today.
@@ -928,7 +928,7 @@ function endOfPeriod(startOfNext) { return new Date(startOfNext.getTime() - 1); 
    local). With it, "today" starts at the agent's midnight; without it, at the
    server's - which in the cluster is UTC, so a Paris agent's Today began at
    02:00 and the KPI disagreed with the board about what was resolved today. */
-function kpiDateBounds(range, tzOffset) {
+function kpiDateBounds(range, tzOffset, fromDay, toDay) {
   const offsetRaw = tzOffset === undefined || tzOffset === null || tzOffset === '' ? NaN : Number(tzOffset);
   const offsetMs = Number.isFinite(offsetRaw) && Math.abs(offsetRaw) <= 14 * 60 ? offsetRaw * 60_000 : null;
   // Calendar fields of an instant, and the instant a calendar day starts, in
@@ -948,6 +948,17 @@ function kpiDateBounds(range, tzOffset) {
   const thisWeekStart = dayAt(today.y, today.m, today.d - mondayOffset);
   const key = normalizeKpiRange(range);
 
+  // Any span of days: From and To as YYYY-MM-DD, both days included, never past now.
+  if (key === 'custom') {
+    const parse = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '').trim()); return m ? { y: +m[1], m: +m[2] - 1, d: +m[3] } : null; };
+    const a = parse(fromDay), b = parse(toDay);
+    if (a && b) {
+      const start = dayAt(a.y, a.m, a.d);
+      const end = new Date(Math.min(endOfPeriod(dayAt(b.y, b.m, b.d + 1)).getTime(), now.getTime()));
+      if (start <= end) return { key, start, end, label: 'Custom range' };
+    }
+    return { key: 'this_month', start: dayAt(year, month, 1), end: now, label: 'This month' };
+  }
   if (key === 'today') return { key, start: dayStart, end: now, label: 'Today' };
   if (key === 'this_week') return { key, start: thisWeekStart, end: now, label: 'This week' };
   if (key === 'last_week') {
@@ -7819,7 +7830,7 @@ app.get('/api/ranking/:agent', requireAdmin, async (req, res) => {
 app.get('/api/jira/support-tickets/kpis', requireSupportOrAdmin, async (req, res) => {
   try {
     const config = await getJiraConfig();
-    const bounds = kpiDateBounds(req.query.range, req.query.tzOffset);
+    const bounds = kpiDateBounds(req.query.range, req.query.tzOffset, req.query.from, req.query.to);
     const range = { key: bounds.key, label: bounds.label, start: bounds.start.toISOString(), end: bounds.end.toISOString() };
     if (!config.connected) return res.json({ ...jiraSupportMeta(req, config), connected: false, range, totals: null, rows: [], openRows: [] });
     await awaitJiraSupportSync(false);
@@ -8530,7 +8541,7 @@ function kpiResolvedCreditTickets() {
     createdAt: new Date(c.at), resolvedAt: new Date(c.at)
   }));
 }
-async function loadKpiWorkingSet(req) {  const bounds = kpiDateBounds(req.query.range, req.query.tzOffset);
+async function loadKpiWorkingSet(req) {  const bounds = kpiDateBounds(req.query.range, req.query.tzOffset, req.query.from, req.query.to);
   const username = actorAgentCode(req);
   /* The KPI dashboard is the one view where "see all tickets" does not carry
      over. A support agent may read the whole board - that is what the Only
@@ -8685,6 +8696,13 @@ app.get('/api/tickets/kpis', requireAuth, async (req, res) => {
       if (statusKey !== 'res' && statusKey in statusCounts) statusCounts[statusKey]++;
     }
     statusCounts.res = scopedTickets.filter(t => normalizeDbStatusForBoard(t.status) === 'res').length + resolvedCredit;
+    // Open work per person is the board as it stands now - every open ticket,
+    // whenever it arrived - so the workload rows match what each column shows.
+    // Only Resolved depends on the range (added in the loop below).
+    for (const ticket of workTickets) {
+      const statusKey = normalizeDbStatusForBoard(ticket.status);
+      if (statusKey !== 'res') addAgentRow(ticket, statusKey);
+    }
     for (const credit of creditsInRange) {
       for (const key of rowKeysForTicket(credit)) {
         const row = ensureAgentRow(key);
@@ -8703,7 +8721,7 @@ app.get('/api/tickets/kpis', requireAuth, async (req, res) => {
       companyCounts[companyName] = (companyCounts[companyName] || 0) + 1;
 
       const csOwner = String(ticket.csAgent || '').trim().toUpperCase();
-      addAgentRow(ticket, statusKey);
+      if (statusKey === 'res') addAgentRow(ticket, statusKey);
       const csLabel = csOwner || 'Unassigned';
       csCounts[csLabel] = (csCounts[csLabel] || 0) + 1;
       if (csOwner) ticketsWithCs++;
